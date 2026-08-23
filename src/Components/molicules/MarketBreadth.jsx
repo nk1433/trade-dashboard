@@ -751,6 +751,7 @@ const MarketBreadthTable = () => {
             <li>Strong closes are inherently asymmetrical. Down days (panic selling) naturally close near their lows much more frequently (~70% baseline) than up days close near their highs (~55% baseline). True downside extremes require a &gt; 80% strong close down ratio.</li>
             <li>Model book data collection: where do moves start from, how do they start, what is the first day move magnitude, how long they last, how much they move in that period, what capitalization, which sectors and so on.</li>
             <li>A well defined setup will tell you: what kind of stock or etf or instrument to buy, why, where to buy it, how much to buy, where to put stops, where to exit, what kind of profit can you expect with this kind of setup, how many trades can you expect with this setup, what overall market conditions favor this setup, When should you not trade this setup, when should you risk less or more.</li>
+            <li>Study last weeks 8% up, got some ants setup, so tracking 2 weeks of 8% up in 5 days stocks can give u more ants setup and understand the market direction better. YTD stocks are getting ants setups.</li>
           </Box>
         </Paper>
 
