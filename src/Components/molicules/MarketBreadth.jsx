@@ -130,7 +130,7 @@ const columns = [
         style = { ...style, backgroundColor: '#ffc7ce', color: '#800000' };
       }
       return (
-        <div style={style}>{params.value.toFixed(2)}</div>
+        <div style={style}>{(params.value ?? 0).toFixed(2)}</div>
       );
     }
   },
@@ -148,7 +148,7 @@ const columns = [
         style = { ...style, backgroundColor: '#ffc7ce', color: '#800000' };
       }
       return (
-        <div style={style}>{params.value.toFixed(2)}</div>
+        <div style={style}>{(params.value ?? 0).toFixed(2)}</div>
       );
     }
   },
@@ -350,7 +350,7 @@ const columns = [
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
-      <div style={getCellStyle(params.value, 5, 'up')}>{params.value.toFixed(2)}</div>
+      <div style={getCellStyle(params.value, 5, 'up')}>{(params.value ?? 0).toFixed(2)}</div>
     )
   },
   {
@@ -361,7 +361,7 @@ const columns = [
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
-      <div style={getCellStyle(params.value, 5, 'down')}>{params.value.toFixed(2)}</div>
+      <div style={getCellStyle(params.value, 5, 'down')}>{(params.value ?? 0).toFixed(2)}</div>
     )
   },
   {
@@ -485,6 +485,14 @@ const MarketBreadthTable = () => {
               disabled={isSyncing}
             >
               {isSyncing ? 'Syncing...' : 'Daily Sync'}
+            </Button>
+            <Button
+              color="primary"
+              sx={{ color: '#1a1a1a', border: "1px solid #d6d6d6", minWidth: 120 }}
+              onClick={() => handleSync(false)}
+              disabled={isSyncing}
+            >
+              {isSyncing ? 'Syncing...' : 'Sync Missing'}
             </Button>
             {syncResult && !syncResult.error && (
               <Typography variant="caption" sx={{ color: '#388e3c', alignSelf: 'center', fontWeight: 600 }}>
