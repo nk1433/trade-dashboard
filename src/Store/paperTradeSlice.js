@@ -38,11 +38,11 @@ export const fetchPaperTradesAsync = createAsyncThunk(
 
             const token = localStorage.getItem('token');
             const [tradesResponse, portfolioResponse] = await Promise.all([
-                axios.get(`${BACKEND_URL}/api/paper-trade/trades`, { 
+                axios.get(`${BACKEND_URL}/api/paper-trade/trades`, {
                     params: { userId: user.id || user._id },
                     headers: { Authorization: `Bearer ${token}` }
                 }),
-                axios.get(`${BACKEND_URL}/api/paper-trade/portfolio`, { 
+                axios.get(`${BACKEND_URL}/api/paper-trade/portfolio`, {
                     params: { userId: user.id || user._id },
                     headers: { Authorization: `Bearer ${token}` }
                 })
@@ -76,6 +76,60 @@ export const updatePaperHoldingAsync = createAsyncThunk(
                 headers: { Authorization: `Bearer ${token}` }
             });
             return response.data.data; // Returns portfolio
+        } catch (error) {
+            return rejectWithValue(error.response?.data?.error || error.message);
+        }
+    }
+);
+
+// Cancel a pending paper order
+export const cancelPendingOrderAsync = createAsyncThunk(
+    'paperTrade/cancelPendingOrder',
+    async (orderId, { rejectWithValue }) => {
+        try {
+            const token = localStorage.getItem('token');
+            const response = await axios.delete(`${BACKEND_URL}/api/paper-trade/orders/${orderId}`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return response.data.data;
+        } catch (error) {
+            return rejectWithValue(error.response?.data?.error || error.message);
+        }
+    }
+);
+
+// Modify a pending paper order
+export const modifyPendingOrderAsync = createAsyncThunk(
+    'paperTrade/modifyPendingOrder',
+    async ({ orderId, ...payload }, { rejectWithValue }) => {
+        try {
+            const token = localStorage.getItem('token');
+            const response = await axios.put(`${BACKEND_URL}/api/paper-trade/orders/${orderId}`, payload, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return response.data.data;
+        } catch (error) {
+            return rejectWithValue(error.response?.data?.error || error.message);
+        }
+    }
+);
+
+// Evaluate pending orders & active SL holdings against live prices
+export const evaluatePaperOrdersAsync = createAsyncThunk(
+    'paperTrade/evaluatePaperOrders',
+    async (prices = {}, { rejectWithValue }) => {
+        try {
+            const userStr = localStorage.getItem('user');
+            if (!userStr) throw new Error('User not found');
+            const user = JSON.parse(userStr);
+            const token = localStorage.getItem('token');
+            const response = await axios.post(`${BACKEND_URL}/api/paper-trade/evaluate`, {
+                userId: user.id || user._id,
+                prices,
+            }, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return response.data.data;
         } catch (error) {
             return rejectWithValue(error.response?.data?.error || error.message);
         }
@@ -176,20 +230,22 @@ const paperTradeSlice = createSlice({
                 const { trade, portfolio } = action.payload;
 
                 // Update capital and holdings from backend response
-                state.capital = portfolio.capital;
-                state.holdings = portfolio.holdings.map(h => {
-                    // Preserve existing LTP/PnL calculations if available, or initialize
-                    const existing = state.holdings.find(eh => eh.symbol === h.symbol);
-                    return {
-                        ...h,
-                        ltp: existing ? existing.ltp : h.avgPrice,
-                        currentValue: existing ? (h.quantity * existing.ltp) : h.invested,
-                        pnl: existing ? ((h.quantity * existing.ltp) - h.invested) : 0,
-                        pnlPercentage: existing ? (((h.quantity * existing.ltp) - h.invested) / h.invested * 100) : 0
-                    };
-                });
+                if (portfolio) {
+                    state.capital = portfolio.capital;
+                    state.holdings = (portfolio.holdings || []).map(h => {
+                        const existing = state.holdings.find(eh => eh.symbol === h.symbol);
+                        const ltp = existing ? existing.ltp : (h.ltp || h.avgPrice);
+                        return {
+                            ...h,
+                            ltp,
+                            currentValue: h.quantity * ltp,
+                            pnl: (h.quantity * ltp) - h.invested,
+                            pnlPercentage: h.invested > 0 ? (((h.quantity * ltp) - h.invested) / h.invested * 100) : 0
+                        };
+                    });
+                }
                 state.orders.unshift({
-                    id: trade._id,
+                    id: trade._id || trade.id,
                     ...trade
                 });
             })
@@ -245,6 +301,40 @@ const paperTradeSlice = createSlice({
             .addCase(fetchSandboxOrdersAsync.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload;
+            })
+            .addCase(cancelPendingOrderAsync.fulfilled, (state, action) => {
+                const updated = action.payload;
+                const targetId = updated?._id || updated?.id;
+                state.orders = state.orders.map(o =>
+                    (o._id === targetId || o.id === targetId) ? { ...o, ...updated, id: targetId } : o
+                );
+            })
+            .addCase(modifyPendingOrderAsync.fulfilled, (state, action) => {
+                const updated = action.payload;
+                const targetId = updated?._id || updated?.id;
+                state.orders = state.orders.map(o =>
+                    (o._id === targetId || o.id === targetId) ? { ...o, ...updated, id: targetId } : o
+                );
+            })
+            .addCase(evaluatePaperOrdersAsync.fulfilled, (state, action) => {
+                const { portfolio, orders } = action.payload || {};
+                if (portfolio) {
+                    state.capital = portfolio.capital;
+                    state.holdings = (portfolio.holdings || []).map(h => {
+                        const existing = state.holdings.find(eh => eh.symbol === h.symbol);
+                        const ltp = existing ? existing.ltp : (h.ltp || h.avgPrice);
+                        return {
+                            ...h,
+                            ltp,
+                            currentValue: h.quantity * ltp,
+                            pnl: (h.quantity * ltp) - h.invested,
+                            pnlPercentage: h.invested > 0 ? (((h.quantity * ltp) - h.invested) / h.invested * 100) : 0
+                        };
+                    });
+                }
+                if (Array.isArray(orders)) {
+                    state.orders = orders.map(t => ({ id: t._id || t.id, ...t }));
+                }
             });
     }
 });

@@ -362,45 +362,54 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
 
     const [snackbarOpen, setSnackbarOpen] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
+    const [snackbarSeverity, setSnackbarSeverity] = useState('success');
 
     const handlePlaceOrder = async () => {
+        const mappedOrderType = orderType === 'STOP' ? 'SL' : orderType;
+        const liveLtp = Number(currentPrice || script?.ltp || lastCandle?.close || 0);
+
         if (tradingMode === 'PAPER') {
-            const orderData = {
-                ...script,
-                quantity,
-                price: orderType === 'MARKET' ? 0 : price,
-                triggerPrice: orderType === 'STOP' ? triggerPrice : 0,
-                transactionType: side,
-                orderType,
-                product: 'I',
-                stopLoss: slEnabled ? slPrice : null,
-                takeProfit: tpEnabled ? tpPrice : null,
-                isPaperTrade: true
-            };
+            const execPrice = mappedOrderType === 'MARKET' ? liveLtp : Number(price);
+            const effectiveTrigger = mappedOrderType === 'SL' ? Number(triggerPrice) : 0;
 
-            console.log("Placing Paper Order:", orderData);
+            try {
+                const result = await dispatch(executePaperOrder({
+                    symbol: script?.tradingSymbol || script?.symbol,
+                    instrument_token: script?.instrumentKey,
+                    quantity: Number(quantity),
+                    price: execPrice,
+                    trigger_price: effectiveTrigger,
+                    order_type: mappedOrderType,
+                    currentLtp: liveLtp,
+                    type: side,
+                    timestamp: Date.now(),
+                    sl: slEnabled ? Number(slPrice) : 0,
+                    slPrice: slEnabled ? Number(slPrice) : 0,
+                    riskAmount: Number(calcMetrics.riskAmount),
+                    riskPercentage: Number(calcMetrics.riskPercentage),
+                    slStrategy: tactic,
+                    slPercentage: slEnabled && execPrice > 0 ? (Math.abs(execPrice - slPrice) / execPrice * 100) : 0,
+                    risk: script?.lossInMoney || 0 // Use System Risk for consistency
+                })).unwrap();
 
-            dispatch(executePaperOrder({
-                symbol: script?.tradingSymbol || script?.symbol,
-                quantity: Number(quantity),
-                price: orderType === 'MARKET' ? (currentPrice || script?.ltp) : Number(price),
-                type: side,
-                timestamp: Date.now(),
-                sl: slEnabled ? Number(slPrice) : 0,
-                slPrice: slEnabled ? Number(slPrice) : 0,
-                riskAmount: Number(calcMetrics.riskAmount),
-                riskPercentage: Number(calcMetrics.riskPercentage),
-                slStrategy: tactic,
-                slPercentage: slEnabled && price > 0 ? (Math.abs(price - slPrice) / price * 100) : 0,
-                risk: script?.lossInMoney || 0 // Use System Risk for consistency
-            }));
+                const sym = script?.tradingSymbol || script?.symbol || 'Stock';
+                setSnackbarSeverity('success');
+                if (result?.pending) {
+                    const targetPx = mappedOrderType === 'SL' ? effectiveTrigger : execPrice;
+                    setSnackbarMessage(`PENDING ${mappedOrderType} ORDER: ${side} ${quantity} ${sym} @ ₹${targetPx} (will fill into Holdings when hit)`);
+                } else {
+                    setSnackbarMessage(`PAPER TRADE EXECUTED: ${side} ${quantity} ${sym}`);
+                }
+                setSnackbarOpen(true);
 
-            setSnackbarMessage(`PAPER TRADE EXECUTED: ${side} ${quantity} ${script?.tradingSymbol || 'Stock'}`);
-            setSnackbarOpen(true);
-
-            setTimeout(() => {
-                onClose();
-            }, 1500);
+                setTimeout(() => {
+                    onClose();
+                }, 1500);
+            } catch (err) {
+                setSnackbarSeverity('error');
+                setSnackbarMessage(typeof err === 'string' ? err : (err?.message || 'Paper order failed'));
+                setSnackbarOpen(true);
+            }
             return;
         }
 
@@ -413,11 +422,11 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
             quantity: Number(quantity),
             product: 'D',
             validity: 'DAY',
-            price: orderType === 'LIMIT' ? Number(price) : 0,
-            order_type: orderType,
+            price: mappedOrderType === 'LIMIT' || mappedOrderType === 'SL' ? Number(price) : 0,
+            order_type: mappedOrderType,
             transaction_type: side,
             disclosed_quantity: 0,
-            trigger_price: orderType === 'STOP' ? Number(triggerPrice) : 0,
+            trigger_price: mappedOrderType === 'SL' ? Number(triggerPrice) : 0,
             is_amo: false,
             slice: true,
         };
@@ -436,12 +445,14 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
 
             if (!mainResponse.ok) {
                 const errorData = await mainResponse.json();
+                setSnackbarSeverity('error');
                 setSnackbarMessage('Order failed: ' + (errorData.error?.message || JSON.stringify(errorData)));
                 setSnackbarOpen(true);
                 return;
             }
 
             const mainData = await mainResponse.json();
+            setSnackbarSeverity('success');
             setSnackbarMessage('Order placed successfully! IDs: ' + mainData.data.order_ids.join(', '));
             setSnackbarOpen(true);
 
@@ -450,6 +461,7 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
             }, 1500);
 
         } catch (error) {
+            setSnackbarSeverity('error');
             setSnackbarMessage('Error placing order: ' + error.message);
             setSnackbarOpen(true);
         }
@@ -677,9 +689,9 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                         {orderType !== 'MARKET' && (
                             <Box sx={{ flex: 1 }}>
                                 <TextField
-                                    label="Price"
+                                    label={orderType === 'STOP' ? 'Limit Price' : 'Price'}
                                     type="number"
-                                    value={Number(currentPrice || script?.ltp || 0).toFixed(2)}
+                                    value={price}
                                     onChange={(e) => setPrice(e.target.value)}
                                     size="small"
                                     fullWidth
@@ -702,6 +714,16 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                             fullWidth
                             {...commonInputProps}
                         />
+                    )}
+
+                    {orderType !== 'MARKET' && (
+                        <Typography variant="caption" sx={{ color: '#64748b', lineHeight: 1.3 }}>
+                            {orderType === 'STOP'
+                                ? `Breakout Stop-Limit (SL): waits until LTP hits ₹${triggerPrice || 0} (limit ₹${price || 0}), then fills into Holdings${slEnabled ? ` with SL ₹${slPrice}` : ''}.`
+                                : side === 'BUY' && Number(price) > Number(currentPrice || script?.ltp || 0)
+                                    ? `Breakout Limit: stays PENDING until LTP ≥ ₹${price}, then fills into Holdings${slEnabled ? ` with SL ₹${slPrice}` : ''}.`
+                                    : `Pullback Limit: stays PENDING until LTP ${side === 'BUY' ? '≤' : '≥'} ₹${price}, then fills into Holdings.`}
+                        </Typography>
                     )}
                 </Box>
 
@@ -852,11 +874,11 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
 
             <Snackbar
                 open={snackbarOpen}
-                autoHideDuration={1500}
+                autoHideDuration={2500}
                 onClose={() => setSnackbarOpen(false)}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
             >
-                <Alert severity="success" sx={{ width: '100%' }}>
+                <Alert severity={snackbarSeverity} sx={{ width: '100%' }}>
                     {snackbarMessage}
                 </Alert>
             </Snackbar>

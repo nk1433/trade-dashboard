@@ -6,13 +6,14 @@ import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import CloseIcon from '@mui/icons-material/Close';
 import { DataGrid } from '@mui/x-data-grid';
 import { formatToIndianUnits } from '../../utils/index';
-import { executePaperOrder, updatePaperHoldingAsync, fetchSandboxOrdersAsync, modifySandboxOrderAsync, cancelSandboxOrderAsync } from '../../Store/paperTradeSlice';
+import { executePaperOrder, updatePaperHoldingAsync, fetchSandboxOrdersAsync, modifySandboxOrderAsync, cancelSandboxOrderAsync, cancelPendingOrderAsync, evaluatePaperOrdersAsync } from '../../Store/paperTradeSlice';
 import OrderPanel from '../Watchlist/OrderPanel';
 import { LineChart } from '@mui/x-charts/LineChart';
 
 const PaperHoldings = () => {
     const dispatch = useDispatch();
-    const { capital, holdings, sandboxOrders = [] } = useSelector((state) => state.paperTrade);
+    const { capital, holdings, orders = [], sandboxOrders = [] } = useSelector((state) => state.paperTrade);
+    const pendingOrders = orders.filter((o) => o.status === 'PENDING');
     const tradingMode = useSelector((state) => state.settings?.tradingMode || 'PAPER');
     const token = useSelector((state) => state.auth?.token);
 
@@ -127,7 +128,7 @@ const PaperHoldings = () => {
     const handleOpenManage = (row) => {
         setSelectedHolding(row);
         setNewSlPrice(row.sl || '');
-        
+
         setBuyQty(1);
         setBuyPrice(row.ltp || '');
         setBuyOrderType('MARKET');
@@ -173,8 +174,11 @@ const PaperHoldings = () => {
             const finalPrice = buyOrderType === 'MARKET' ? (selectedHolding.ltp || 0) : Number(buyPrice);
             const action = await dispatch(executePaperOrder({
                 symbol: selectedHolding.symbol,
+                instrument_token: selectedHolding.instrument_token,
                 quantity: Number(buyQty),
                 price: finalPrice,
+                order_type: buyOrderType,
+                currentLtp: selectedHolding.ltp || 0,
                 type: 'BUY',
                 timestamp: Date.now(),
                 sl: selectedHolding.sl || 0,
@@ -186,7 +190,11 @@ const PaperHoldings = () => {
                 risk: 0
             }));
             if (executePaperOrder.fulfilled.match(action)) {
-                setSnackbarMessage(`Bought ${buyQty} shares of ${selectedHolding.symbol}`);
+                setSnackbarMessage(
+                    action.payload?.pending
+                        ? `Pending ${buyOrderType} buy order placed for ${selectedHolding.symbol} @ ₹${finalPrice}`
+                        : `Bought ${buyQty} shares of ${selectedHolding.symbol}`
+                );
                 setSnackbarSeverity("success");
                 setSnackbarOpen(true);
                 handleCloseManage();
@@ -207,8 +215,11 @@ const PaperHoldings = () => {
             const finalPrice = sellOrderType === 'MARKET' ? (selectedHolding.ltp || 0) : Number(sellPrice);
             const action = await dispatch(executePaperOrder({
                 symbol: selectedHolding.symbol,
+                instrument_token: selectedHolding.instrument_token,
                 quantity: Number(sellQty),
                 price: finalPrice,
+                order_type: sellOrderType,
+                currentLtp: selectedHolding.ltp || 0,
                 type: 'SELL',
                 timestamp: Date.now(),
                 sl: selectedHolding.sl || 0,
@@ -220,7 +231,11 @@ const PaperHoldings = () => {
                 risk: 0
             }));
             if (executePaperOrder.fulfilled.match(action)) {
-                setSnackbarMessage(`Sold ${sellQty} shares of ${selectedHolding.symbol}`);
+                setSnackbarMessage(
+                    action.payload?.pending
+                        ? `Pending ${sellOrderType} sell order placed for ${selectedHolding.symbol} @ ₹${finalPrice}`
+                        : `Sold ${sellQty} shares of ${selectedHolding.symbol}`
+                );
                 setSnackbarSeverity("success");
                 setSnackbarOpen(true);
                 handleCloseManage();
@@ -234,6 +249,31 @@ const PaperHoldings = () => {
             setSnackbarSeverity("error");
             setSnackbarOpen(true);
         }
+    };
+
+    const handleCancelPendingOrder = async (orderId) => {
+        const action = await dispatch(cancelPendingOrderAsync(orderId));
+        if (cancelPendingOrderAsync.fulfilled.match(action)) {
+            setSnackbarMessage('Pending order cancelled');
+            setSnackbarSeverity('success');
+        } else {
+            setSnackbarMessage(`Cancel failed: ${action.payload || 'Unknown error'}`);
+            setSnackbarSeverity('error');
+        }
+        setSnackbarOpen(true);
+    };
+
+    const handleEvaluatePending = async () => {
+        const action = await dispatch(evaluatePaperOrdersAsync({}));
+        if (evaluatePaperOrdersAsync.fulfilled.match(action)) {
+            const count = action.payload?.executedTrades?.length || 0;
+            setSnackbarMessage(count > 0 ? `${count} order(s) filled into Holdings!` : 'Checked live prices — no triggers hit yet');
+            setSnackbarSeverity('success');
+        } else {
+            setSnackbarMessage(`Evaluation failed: ${action.payload || 'Unknown error'}`);
+            setSnackbarSeverity('error');
+        }
+        setSnackbarOpen(true);
     };
 
     // LTP updates are handled globally in App.jsx:
@@ -725,6 +765,92 @@ const PaperHoldings = () => {
                             }}
                         />
                     </Box >
+
+                    {pendingOrders.length > 0 && (
+                        <Paper
+                            elevation={0}
+                            sx={{
+                                mt: 3,
+                                p: 2.5,
+                                border: '1px solid #e2e8f0',
+                                borderRadius: 3,
+                                bgcolor: '#fff',
+                                flexShrink: 0
+                            }}
+                        >
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                                    Pending Breakout / Limit Orders ({pendingOrders.length})
+                                </Typography>
+                                <Button
+                                    size="small"
+                                    variant="outlined"
+                                    onClick={handleEvaluatePending}
+                                    sx={{ textTransform: 'none', color: '#000', borderColor: '#cbd5e1', fontSize: '0.75rem' }}
+                                >
+                                    Check Live Price Now
+                                </Button>
+                            </Box>
+                            <TableContainer>
+                                <Table size="small">
+                                    <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                                        <TableRow>
+                                            <TableCell sx={{ fontWeight: 600 }}>Symbol</TableCell>
+                                            <TableCell sx={{ fontWeight: 600 }}>Side</TableCell>
+                                            <TableCell sx={{ fontWeight: 600 }}>Type</TableCell>
+                                            <TableCell align="right" sx={{ fontWeight: 600 }}>Qty</TableCell>
+                                            <TableCell align="right" sx={{ fontWeight: 600 }}>Trigger / Limit</TableCell>
+                                            <TableCell align="right" sx={{ fontWeight: 600 }}>Attached SL</TableCell>
+                                            <TableCell sx={{ fontWeight: 600 }}>Sandbox ID</TableCell>
+                                            <TableCell align="right" sx={{ fontWeight: 600 }}>Action</TableCell>
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {pendingOrders.map((po) => {
+                                            const target = po.triggerPrice > 0 ? po.triggerPrice : po.price;
+                                            const op = po.triggerCondition === 'GTE' ? '≥' : '≤';
+                                            return (
+                                                <TableRow key={po.id || po._id}>
+                                                    <TableCell sx={{ fontWeight: 600 }}>{po.symbol}</TableCell>
+                                                    <TableCell>
+                                                        <Chip
+                                                            label={po.type}
+                                                            size="small"
+                                                            sx={{
+                                                                height: 20,
+                                                                fontSize: '0.7rem',
+                                                                fontWeight: 600,
+                                                                bgcolor: po.type === 'BUY' ? '#ecfdf5' : '#fef2f2',
+                                                                color: po.type === 'BUY' ? '#059669' : '#dc2626',
+                                                            }}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>{po.orderType || 'LIMIT'}</TableCell>
+                                                    <TableCell align="right">{po.quantity}</TableCell>
+                                                    <TableCell align="right">LTP {op} ₹{Number(target).toFixed(2)}</TableCell>
+                                                    <TableCell align="right">{po.slPrice > 0 ? `₹${Number(po.slPrice).toFixed(2)}` : '—'}</TableCell>
+                                                    <TableCell sx={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                                        {Array.isArray(po.sandboxOrderIds) && po.sandboxOrderIds.length > 0 ? po.sandboxOrderIds.join(', ') : '—'}
+                                                    </TableCell>
+                                                    <TableCell align="right">
+                                                        <Button
+                                                            size="small"
+                                                            color="error"
+                                                            variant="outlined"
+                                                            onClick={() => handleCancelPendingOrder(po._id || po.id)}
+                                                            sx={{ textTransform: 'none', fontSize: '0.7rem', py: 0.25 }}
+                                                        >
+                                                            Cancel
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Paper>
+                    )}
                 </>
             )}
 
@@ -1265,7 +1391,8 @@ const MonthlyTracker = () => {
     const completedTrades = React.useMemo(() => {
         const trades = [];
         const activePositions = {};
-        const chronologicalOrders = [...orders].reverse();
+        const executedOrders = orders.filter(o => !o.status || o.status === 'EXECUTED');
+        const chronologicalOrders = [...executedOrders].reverse();
 
         chronologicalOrders.forEach(order => {
             if (order.type === 'BUY') {
