@@ -60,25 +60,26 @@ const SECTOR_SORT_OPTIONS = [
     { label: 'Turnover', value: 'turnover' },
 ];
 
-const getSectorIcon = (sectorName) => {
-    if (!sectorName) return <BusinessIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
+const getSectorIcon = (sectorName, isSelected = false) => {
+    const iconSx = { color: isSelected ? '#000' : '#525252', fontSize: '1.15rem' };
+    if (!sectorName) return <BusinessIcon sx={iconSx} />;
     const name = sectorName.toLowerCase();
-    if (name.includes('bank') || name.includes('finance') || name.includes('nbfc')) return <AccountBalanceIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('pharma') || name.includes('health') || name.includes('hospital')) return <LocalHospitalIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('auto')) return <DirectionsCarIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('telecom')) return <RouterIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('fmcg') || name.includes('consumer')) return <ShoppingCartIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('power') || name.includes('energy')) return <BoltIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('realty') || name.includes('real estate')) return <DomainIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('infra') || name.includes('construction') || name.includes('cement')) return <ConstructionIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('media') || name.includes('entertainment')) return <TheatersIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('metal')) return <HardwareIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('electrical')) return <ElectricalServicesIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('distributor') || name.includes('logistics')) return <LocalShippingIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('waste')) return <DeleteSweepIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('plastic') || name.includes('polymer') || name.includes('chemical') || name.includes('fertilizer')) return <ScienceIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    if (name.includes('capital goods') || name.includes('manufacturing')) return <PrecisionManufacturingIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
-    return <BusinessIcon sx={{ color: '#64748b', fontSize: '1.15rem' }} />;
+    if (name.includes('bank') || name.includes('finance') || name.includes('nbfc')) return <AccountBalanceIcon sx={iconSx} />;
+    if (name.includes('pharma') || name.includes('health') || name.includes('hospital')) return <LocalHospitalIcon sx={iconSx} />;
+    if (name.includes('auto')) return <DirectionsCarIcon sx={iconSx} />;
+    if (name.includes('telecom')) return <RouterIcon sx={iconSx} />;
+    if (name.includes('fmcg') || name.includes('consumer')) return <ShoppingCartIcon sx={iconSx} />;
+    if (name.includes('power') || name.includes('energy')) return <BoltIcon sx={iconSx} />;
+    if (name.includes('realty') || name.includes('real estate')) return <DomainIcon sx={iconSx} />;
+    if (name.includes('infra') || name.includes('construction') || name.includes('cement')) return <ConstructionIcon sx={iconSx} />;
+    if (name.includes('media') || name.includes('entertainment')) return <TheatersIcon sx={iconSx} />;
+    if (name.includes('metal')) return <HardwareIcon sx={iconSx} />;
+    if (name.includes('electrical')) return <ElectricalServicesIcon sx={iconSx} />;
+    if (name.includes('distributor') || name.includes('logistics')) return <LocalShippingIcon sx={iconSx} />;
+    if (name.includes('waste')) return <DeleteSweepIcon sx={iconSx} />;
+    if (name.includes('plastic') || name.includes('polymer') || name.includes('chemical') || name.includes('fertilizer')) return <ScienceIcon sx={iconSx} />;
+    if (name.includes('capital goods') || name.includes('manufacturing')) return <PrecisionManufacturingIcon sx={iconSx} />;
+    return <BusinessIcon sx={iconSx} />;
 };
 
 export default function SectorPriceMove() {
@@ -172,7 +173,6 @@ export default function SectorPriceMove() {
         });
 
         const arrayData = Object.entries(sectorMap).map(([sector, data]) => {
-            // Default ordering within each sector is strictly by Traded Value (highest first)
             const sortedStocks = [...data.stocks].sort((a, b) => b.tradedValue - a.tradedValue);
             const avgPriceChange = data.count > 0 ? data.totalPriceChange / data.count : 0;
             const advancers = data.stocks.filter(s => s.priceChangePct >= 0).length;
@@ -204,7 +204,6 @@ export default function SectorPriceMove() {
         return sectorData.filter(s => s.sector.toLowerCase().includes(q));
     }, [sectorData, sectorQuery]);
 
-    // Select first sector initially or recover if filtered out
     useEffect(() => {
         if (sectorData.length > 0 && !selectedSector) {
             setSelectedSector(sectorData[0].sector);
@@ -243,63 +242,53 @@ export default function SectorPriceMove() {
         return Math.max(...activeSectorData.stocks.map(s => s.tradedValue || 0), 1);
     }, [activeSectorData]);
 
+    const renderFilterChip = (opt, currentVal, onSelect) => {
+        const active = currentVal === opt.value;
+        return (
+            <Chip
+                key={opt.value}
+                label={opt.label}
+                size="small"
+                onClick={() => onSelect(opt.value)}
+                sx={{
+                    fontWeight: 700,
+                    fontSize: '0.72rem',
+                    bgcolor: active ? '#000' : '#fff',
+                    color: active ? '#fff' : '#525252',
+                    border: '1px solid',
+                    borderColor: active ? '#000' : '#e0e0e0',
+                    '&:hover': {
+                        bgcolor: active ? '#171717' : '#f5f5f5',
+                        borderColor: '#000',
+                    },
+                }}
+            />
+        );
+    };
+
     return (
         <Box sx={{ px: { xs: 1, md: 3 }, pb: 4, pt: 2, maxWidth: 1280, mx: 'auto' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2.5 }}>
                 <Box>
-                    <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, color: '#000', letterSpacing: '-0.02em' }}>
                         Sectors trending today
                     </Typography>
-                    <Typography variant="caption" sx={{ color: '#64748b' }}>
-                        Stocks inside each sector are ranked by traded value so high-turnover leaders stand out
+                    <Typography variant="caption" sx={{ color: '#737373' }}>
+                        Stocks inside each sector are ranked by traded value
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                        <Typography variant="caption" sx={{ color: '#737373', fontWeight: 600 }}>
                             Sort Sectors:
                         </Typography>
-                        {SECTOR_SORT_OPTIONS.map((opt) => {
-                            const active = sectorSortBy === opt.value;
-                            return (
-                                <Chip
-                                    key={opt.value}
-                                    label={opt.label}
-                                    size="small"
-                                    onClick={() => setSectorSortBy(opt.value)}
-                                    sx={{
-                                        fontWeight: 600,
-                                        fontSize: '0.72rem',
-                                        bgcolor: active ? '#0f172a' : '#f1f5f9',
-                                        color: active ? '#fff' : '#475569',
-                                        '&:hover': { bgcolor: active ? '#1e293b' : '#e2e8f0' },
-                                    }}
-                                />
-                            );
-                        })}
+                        {SECTOR_SORT_OPTIONS.map((opt) => renderFilterChip(opt, sectorSortBy, setSectorSortBy))}
                     </Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                        <Typography variant="caption" sx={{ color: '#737373', fontWeight: 600 }}>
                             Min Scripts:
                         </Typography>
-                        {MIN_STOCK_FILTERS.map((opt) => {
-                            const active = minStocks === opt.value;
-                            return (
-                                <Chip
-                                    key={opt.value}
-                                    label={opt.label}
-                                    size="small"
-                                    onClick={() => setMinStocks(opt.value)}
-                                    sx={{
-                                        fontWeight: 600,
-                                        fontSize: '0.72rem',
-                                        bgcolor: active ? '#0f172a' : '#f1f5f9',
-                                        color: active ? '#fff' : '#475569',
-                                        '&:hover': { bgcolor: active ? '#1e293b' : '#e2e8f0' },
-                                    }}
-                                />
-                            );
-                        })}
+                        {MIN_STOCK_FILTERS.map((opt) => renderFilterChip(opt, minStocks, setMinStocks))}
                     </Box>
                 </Box>
             </Box>
@@ -310,19 +299,22 @@ export default function SectorPriceMove() {
                     width: { xs: '100%', md: 370 },
                     display: 'flex',
                     flexDirection: 'column',
-                    borderRadius: 3,
-                    border: '1px solid #e2e8f0',
+                    borderRadius: 2.5,
+                    border: '1px solid #e5e5e5',
                     flexShrink: 0,
                     overflow: 'hidden',
                     bgcolor: '#fff',
-                    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)'
                 }}>
-                    <Box sx={{ p: 1.5, borderBottom: '1px solid #e2e8f0', bgcolor: '#f8fafc', display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Box sx={{ p: 1.5, borderBottom: '1px solid #e5e5e5', bgcolor: '#fafafa', display: 'flex', flexDirection: 'column', gap: 1 }}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.06em', color: '#475569' }}>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.72rem', letterSpacing: '0.08em', color: '#525252' }}>
                                 SECTORS
                             </Typography>
-                            <Chip size="small" label={visibleSectors.length} sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700, bgcolor: '#e2e8f0', color: '#0f172a' }} />
+                            <Chip
+                                size="small"
+                                label={visibleSectors.length}
+                                sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700, bgcolor: '#000', color: '#fff' }}
+                            />
                         </Box>
                         <TextField
                             size="small"
@@ -332,16 +324,19 @@ export default function SectorPriceMove() {
                             InputProps={{
                                 startAdornment: (
                                     <InputAdornment position="start">
-                                        <SearchIcon sx={{ fontSize: 16, color: '#94a3b8' }} />
+                                        <SearchIcon sx={{ fontSize: 16, color: '#737373' }} />
                                     </InputAdornment>
                                 ),
                             }}
                             sx={{
-                                '& .MuiInputBase-root': {
+                                '& .MuiOutlinedInput-root': {
                                     bgcolor: '#fff',
                                     fontSize: '0.78rem',
                                     borderRadius: 1.5,
                                     height: 32,
+                                    '& fieldset': { borderColor: '#e0e0e0' },
+                                    '&:hover fieldset': { borderColor: '#737373' },
+                                    '&.Mui-focused fieldset': { borderColor: '#000', borderWidth: 1 },
                                 },
                             }}
                         />
@@ -349,7 +344,7 @@ export default function SectorPriceMove() {
                     <Box sx={{ flex: 1, overflowY: 'auto' }}>
                         {visibleSectors.length === 0 ? (
                             <Box sx={{ p: 4, textAlign: 'center' }}>
-                                <Typography variant="body2" color="text.secondary" sx={{ mb: minStocks > 1 ? 1.5 : 0 }}>
+                                <Typography variant="body2" sx={{ color: '#737373', mb: minStocks > 1 ? 1.5 : 0 }}>
                                     {sectorQuery
                                         ? 'No matching sectors found.'
                                         : minStocks > 1
@@ -361,7 +356,12 @@ export default function SectorPriceMove() {
                                         size="small"
                                         variant="outlined"
                                         onClick={() => setMinStocks(1)}
-                                        sx={{ textTransform: 'none' }}
+                                        sx={{
+                                            textTransform: 'none',
+                                            borderColor: '#000',
+                                            color: '#000',
+                                            '&:hover': { bgcolor: '#f5f5f5', borderColor: '#000' },
+                                        }}
                                     >
                                         Show all sectors
                                     </Button>
@@ -386,51 +386,49 @@ export default function SectorPriceMove() {
                                                 justifyContent: 'space-between',
                                                 p: '11px 14px',
                                                 cursor: 'pointer',
-                                                borderBottom: '1px solid #f1f5f9',
-                                                bgcolor: isSelected ? 'rgba(15, 23, 42, 0.04)' : 'transparent',
-                                                '&:hover': { bgcolor: isSelected ? 'rgba(15, 23, 42, 0.06)' : '#f8fafc' },
-                                                transition: 'all 0.15s ease',
-                                                borderLeft: isSelected ? '3px solid #0f172a' : '3px solid transparent'
+                                                borderBottom: '1px solid #f0f0f0',
+                                                bgcolor: isSelected ? '#f5f5f5' : '#fff',
+                                                '&:hover': { bgcolor: '#fafafa' },
+                                                transition: 'background-color 0.15s ease',
+                                                borderLeft: isSelected ? '3px solid #000' : '3px solid transparent'
                                             }}
                                         >
                                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flex: 1, minWidth: 0 }}>
                                                 <Box sx={{
                                                     width: 34,
                                                     height: 34,
-                                                    borderRadius: 2,
-                                                    bgcolor: isSelected ? '#fff' : '#f1f5f9',
+                                                    borderRadius: 1.5,
+                                                    bgcolor: isSelected ? '#fff' : '#f5f5f5',
                                                     border: '1px solid',
-                                                    borderColor: isSelected ? '#cbd5e1' : 'transparent',
+                                                    borderColor: isSelected ? '#000' : '#e5e5e5',
                                                     display: 'flex',
                                                     alignItems: 'center',
                                                     justifyContent: 'center',
                                                     flexShrink: 0,
                                                 }}>
-                                                    {getSectorIcon(sector)}
+                                                    {getSectorIcon(sector, isSelected)}
                                                 </Box>
                                                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                                                    <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}>
-                                                        <Typography
-                                                            noWrap
-                                                            variant="body2"
-                                                            sx={{ fontSize: '0.82rem', fontWeight: isSelected ? 700 : 600, color: isSelected ? '#0f172a' : '#334155' }}
-                                                        >
-                                                            {sector}
-                                                        </Typography>
-                                                    </Box>
+                                                    <Typography
+                                                        noWrap
+                                                        variant="body2"
+                                                        sx={{ fontSize: '0.82rem', fontWeight: isSelected ? 700 : 600, color: '#000' }}
+                                                    >
+                                                        {sector}
+                                                    </Typography>
                                                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 0.25, mb: 0.4 }}>
-                                                        <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 500 }}>
+                                                        <Typography variant="caption" sx={{ color: '#737373', fontSize: '0.68rem', fontWeight: 500 }}>
                                                             {stockCount} stocks • {fmtCrore(totalTradedValue)}
                                                         </Typography>
-                                                        <Typography variant="caption" sx={{ fontSize: '0.66rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                                                            <span style={{ color: '#059669' }}>{advancers}</span>
-                                                            <span style={{ color: '#cbd5e1', margin: '0 2px' }}>/</span>
-                                                            <span style={{ color: '#dc2626' }}>{decliners}</span>
+                                                        <Typography variant="caption" sx={{ fontSize: '0.66rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                                            <span style={{ color: '#000' }}>{advancers}</span>
+                                                            <span style={{ color: '#d4d4d4', margin: '0 2px' }}>/</span>
+                                                            <span style={{ color: '#737373' }}>{decliners}</span>
                                                         </Typography>
                                                     </Box>
-                                                    <Box sx={{ display: 'flex', height: 3.5, borderRadius: 2, overflow: 'hidden', bgcolor: '#f1f5f9' }}>
-                                                        <Box sx={{ width: `${advRatio}%`, bgcolor: '#10b981' }} />
-                                                        <Box sx={{ width: `${100 - advRatio}%`, bgcolor: '#ef4444' }} />
+                                                    <Box sx={{ display: 'flex', height: 3.5, borderRadius: 2, overflow: 'hidden', bgcolor: '#e5e5e5' }}>
+                                                        <Box sx={{ width: `${advRatio}%`, bgcolor: '#000' }} />
+                                                        <Box sx={{ width: `${100 - advRatio}%`, bgcolor: '#e0e0e0' }} />
                                                     </Box>
                                                 </Box>
                                             </Box>
@@ -438,12 +436,14 @@ export default function SectorPriceMove() {
                                                 <Box
                                                     sx={{
                                                         px: 1,
-                                                        py: 0.35,
-                                                        borderRadius: 1.5,
-                                                        bgcolor: isPositive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                                                        color: isPositive ? '#059669' : '#dc2626',
+                                                        py: 0.3,
+                                                        borderRadius: 1,
+                                                        bgcolor: isPositive ? '#000' : '#fff',
+                                                        color: isPositive ? '#fff' : '#525252',
+                                                        border: '1px solid',
+                                                        borderColor: isPositive ? '#000' : '#d4d4d4',
                                                         fontWeight: 700,
-                                                        fontSize: '0.78rem',
+                                                        fontSize: '0.76rem',
                                                         fontVariantNumeric: 'tabular-nums',
                                                     }}
                                                 >
@@ -466,15 +466,14 @@ export default function SectorPriceMove() {
                     minHeight: { xs: 420, md: 0 },
                     minWidth: 0,
                     bgcolor: '#fff',
-                    borderRadius: 3,
+                    borderRadius: 2.5,
                     overflow: 'hidden',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)'
+                    border: '1px solid #e5e5e5',
                 }}>
                     <Box sx={{
                         p: 2,
-                        borderBottom: '1px solid #e2e8f0',
-                        bgcolor: '#f8fafc',
+                        borderBottom: '1px solid #e5e5e5',
+                        bgcolor: '#fafafa',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -492,28 +491,28 @@ export default function SectorPriceMove() {
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        border: '1px solid #e2e8f0'
+                                        border: '1px solid #000'
                                     }}>
-                                        {getSectorIcon(activeSectorData.sector)}
+                                        {getSectorIcon(activeSectorData.sector, true)}
                                     </Box>
                                     <Box>
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0f172a', lineHeight: 1.2 }}>
+                                        <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#000', lineHeight: 1.2 }}>
                                             {activeSectorData.sector}
                                         </Typography>
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mt: 0.25 }}>
-                                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                                            <Typography variant="caption" sx={{ color: '#737373', fontWeight: 600 }}>
                                                 {activeSectorData.stocks.length} Stocks
                                             </Typography>
-                                            <Typography variant="caption" sx={{ color: '#cbd5e1' }}>•</Typography>
-                                            <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700 }}>
+                                            <Typography variant="caption" sx={{ color: '#d4d4d4' }}>•</Typography>
+                                            <Typography variant="caption" sx={{ color: '#000', fontWeight: 700 }}>
                                                 Turnover: {fmtCrore(activeSectorData.totalTradedValue)}
                                             </Typography>
-                                            <Typography variant="caption" sx={{ color: '#cbd5e1' }}>•</Typography>
+                                            <Typography variant="caption" sx={{ color: '#d4d4d4' }}>•</Typography>
                                             <Typography
                                                 variant="caption"
                                                 sx={{
                                                     fontWeight: 700,
-                                                    color: activeSectorData.avgPriceChange >= 0 ? '#059669' : '#dc2626'
+                                                    color: activeSectorData.avgPriceChange >= 0 ? '#000' : '#737373'
                                                 }}
                                             >
                                                 Avg {fmtPct(activeSectorData.avgPriceChange)}
@@ -529,23 +528,26 @@ export default function SectorPriceMove() {
                                     InputProps={{
                                         startAdornment: (
                                             <InputAdornment position="start">
-                                                <SearchIcon sx={{ fontSize: 16, color: '#94a3b8' }} />
+                                                <SearchIcon sx={{ fontSize: 16, color: '#737373' }} />
                                             </InputAdornment>
                                         ),
                                     }}
                                     sx={{
                                         width: { xs: '100%', sm: 220 },
-                                        '& .MuiInputBase-root': {
+                                        '& .MuiOutlinedInput-root': {
                                             bgcolor: '#fff',
                                             fontSize: '0.78rem',
                                             borderRadius: 1.5,
                                             height: 34,
+                                            '& fieldset': { borderColor: '#e0e0e0' },
+                                            '&:hover fieldset': { borderColor: '#737373' },
+                                            '&.Mui-focused fieldset': { borderColor: '#000', borderWidth: 1 },
                                         },
                                     }}
                                 />
                             </>
                         ) : (
-                            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0f172a' }}>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#000' }}>
                                 No Sector Selected
                             </Typography>
                         )}
@@ -555,51 +557,56 @@ export default function SectorPriceMove() {
                         <Table stickyHeader size="small">
                             <TableHead>
                                 <TableRow>
-                                    <TableCell sx={{ bgcolor: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', width: 38 }} align="center">
+                                    <TableCell sx={{ bgcolor: '#fafafa', color: '#525252', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', width: 38, borderBottom: '1px solid #e5e5e5' }} align="center">
                                         #
                                     </TableCell>
-                                    <TableCell sx={{ bgcolor: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', width: 42 }} align="center" />
-                                    <TableCell sx={{ bgcolor: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase' }}>
+                                    <TableCell sx={{ bgcolor: '#fafafa', color: '#525252', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', width: 42, borderBottom: '1px solid #e5e5e5' }} align="center" />
+                                    <TableCell sx={{ bgcolor: '#fafafa', color: '#525252', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', borderBottom: '1px solid #e5e5e5' }}>
                                         <TableSortLabel
                                             active={sortBy === 'symbol'}
                                             direction={sortBy === 'symbol' ? sortOrder : 'asc'}
                                             onClick={() => handleRequestSort('symbol')}
+                                            sx={{ '&.Mui-active': { color: '#000' } }}
                                         >
                                             Stock
                                         </TableSortLabel>
                                     </TableCell>
-                                    <TableCell sx={{ bgcolor: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase' }} align="right">
+                                    <TableCell sx={{ bgcolor: '#fafafa', color: '#525252', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', borderBottom: '1px solid #e5e5e5' }} align="right">
                                         <TableSortLabel
                                             active={sortBy === 'ltp'}
                                             direction={sortBy === 'ltp' ? sortOrder : 'desc'}
                                             onClick={() => handleRequestSort('ltp')}
+                                            sx={{ '&.Mui-active': { color: '#000' } }}
                                         >
                                             LTP
                                         </TableSortLabel>
                                     </TableCell>
-                                    <TableCell sx={{ bgcolor: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase' }} align="right">
+                                    <TableCell sx={{ bgcolor: '#fafafa', color: '#525252', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', borderBottom: '1px solid #e5e5e5' }} align="right">
                                         <TableSortLabel
                                             active={sortBy === 'priceChangePct'}
                                             direction={sortBy === 'priceChangePct' ? sortOrder : 'desc'}
                                             onClick={() => handleRequestSort('priceChangePct')}
+                                            sx={{ '&.Mui-active': { color: '#000' } }}
                                         >
                                             Price Move
                                         </TableSortLabel>
                                     </TableCell>
-                                    <TableCell sx={{ bgcolor: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase' }} align="right">
+                                    <TableCell sx={{ bgcolor: '#fafafa', color: '#525252', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', borderBottom: '1px solid #e5e5e5' }} align="right">
                                         <TableSortLabel
                                             active={sortBy === 'relativeVol'}
                                             direction={sortBy === 'relativeVol' ? sortOrder : 'desc'}
                                             onClick={() => handleRequestSort('relativeVol')}
+                                            sx={{ '&.Mui-active': { color: '#000' } }}
                                         >
                                             R-Vol
                                         </TableSortLabel>
                                     </TableCell>
-                                    <TableCell sx={{ bgcolor: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', minWidth: 165 }} align="right">
+                                    <TableCell sx={{ bgcolor: '#fafafa', color: '#525252', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', minWidth: 165, borderBottom: '1px solid #e5e5e5' }} align="right">
                                         <TableSortLabel
                                             active={sortBy === 'tradedValue'}
                                             direction={sortBy === 'tradedValue' ? sortOrder : 'desc'}
                                             onClick={() => handleRequestSort('tradedValue')}
+                                            sx={{ '&.Mui-active': { color: '#000' } }}
                                         >
                                             Traded Value
                                         </TableSortLabel>
@@ -620,14 +627,14 @@ export default function SectorPriceMove() {
                                             hover
                                             sx={{
                                                 cursor: 'pointer',
-                                                '& > td': { borderBottom: '1px solid #f1f5f9', py: 1.25 },
-                                                '&:nth-of-type(even)': { bgcolor: 'rgba(248, 250, 252, 0.5)' },
-                                                '&:hover': { bgcolor: '#f1f5f9 !important' },
+                                                '& > td': { borderBottom: '1px solid #f0f0f0', py: 1.25 },
+                                                '&:nth-of-type(even)': { bgcolor: '#fafafa' },
+                                                '&:hover': { bgcolor: '#f0f0f0 !important' },
                                             }}
                                             onClick={(e) => { e.stopPropagation(); handleStockClick(stock); }}
                                         >
                                             <TableCell align="center">
-                                                <Typography variant="caption" sx={{ color: idx < 3 ? '#0f172a' : '#94a3b8', fontWeight: idx < 3 ? 700 : 500, fontVariantNumeric: 'tabular-nums' }}>
+                                                <Typography variant="caption" sx={{ color: idx < 3 ? '#000' : '#a3a3a3', fontWeight: idx < 3 ? 800 : 500, fontVariantNumeric: 'tabular-nums' }}>
                                                     {idx + 1}
                                                 </Typography>
                                             </TableCell>
@@ -638,15 +645,15 @@ export default function SectorPriceMove() {
                                                 />
                                             </TableCell>
                                             <TableCell>
-                                                <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', lineHeight: 1.25 }}>
+                                                <Typography variant="body2" sx={{ fontWeight: 700, color: '#000', lineHeight: 1.25 }}>
                                                     {stock.symbol}
                                                 </Typography>
-                                                <Typography variant="caption" noWrap sx={{ color: '#64748b', display: 'block', maxWidth: 230, fontSize: '0.7rem' }}>
+                                                <Typography variant="caption" noWrap sx={{ color: '#737373', display: 'block', maxWidth: 230, fontSize: '0.7rem' }}>
                                                     {stock.industry || stock.name}
                                                 </Typography>
                                             </TableCell>
                                             <TableCell align="right">
-                                                <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>
+                                                <Typography variant="body2" sx={{ fontWeight: 600, color: '#171717', fontVariantNumeric: 'tabular-nums' }}>
                                                     ₹{fmtPrice(stock.ltp)}
                                                 </Typography>
                                             </TableCell>
@@ -656,12 +663,14 @@ export default function SectorPriceMove() {
                                                     sx={{
                                                         display: 'inline-block',
                                                         px: 1,
-                                                        py: 0.3,
-                                                        borderRadius: 1.25,
-                                                        bgcolor: isPos ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                                                        color: isPos ? '#059669' : '#dc2626',
+                                                        py: 0.25,
+                                                        borderRadius: 1,
+                                                        bgcolor: isPos ? '#000' : '#fff',
+                                                        color: isPos ? '#fff' : '#525252',
+                                                        border: '1px solid',
+                                                        borderColor: isPos ? '#000' : '#d4d4d4',
                                                         fontWeight: 700,
-                                                        fontSize: '0.78rem',
+                                                        fontSize: '0.76rem',
                                                         fontVariantNumeric: 'tabular-nums',
                                                     }}
                                                 >
@@ -672,9 +681,9 @@ export default function SectorPriceMove() {
                                                 <Typography
                                                     variant="body2"
                                                     sx={{
-                                                        fontWeight: stock.relativeVol >= 120 ? 700 : 500,
+                                                        fontWeight: stock.relativeVol >= 120 ? 800 : 500,
                                                         fontSize: '0.8rem',
-                                                        color: stock.relativeVol >= 120 ? '#2563eb' : '#64748b',
+                                                        color: stock.relativeVol >= 120 ? '#000' : '#737373',
                                                         fontVariantNumeric: 'tabular-nums',
                                                     }}
                                                 >
@@ -684,19 +693,19 @@ export default function SectorPriceMove() {
                                             <TableCell align="right">
                                                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.35 }}>
                                                     <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
-                                                        <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.67rem', fontVariantNumeric: 'tabular-nums' }}>
+                                                        <Typography variant="caption" sx={{ color: '#737373', fontSize: '0.67rem', fontVariantNumeric: 'tabular-nums' }}>
                                                             {sectorShare}%
                                                         </Typography>
-                                                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                                                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#000', fontVariantNumeric: 'tabular-nums' }}>
                                                             {fmtCrore(stock.tradedValue)}
                                                         </Typography>
                                                     </Box>
-                                                    <Box sx={{ width: 110, height: 4, borderRadius: 2, bgcolor: '#e2e8f0', overflow: 'hidden' }}>
+                                                    <Box sx={{ width: 110, height: 4, borderRadius: 2, bgcolor: '#e5e5e5', overflow: 'hidden' }}>
                                                         <Box
                                                             sx={{
                                                                 width: `${barWidth}%`,
                                                                 height: '100%',
-                                                                bgcolor: isPos ? '#10b981' : '#ef4444',
+                                                                bgcolor: isPos ? '#000' : '#a3a3a3',
                                                                 borderRadius: 2,
                                                             }}
                                                         />
@@ -709,7 +718,7 @@ export default function SectorPriceMove() {
                                 {displayedStocks.length === 0 && sectorData.length > 0 && (
                                     <TableRow>
                                         <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
-                                            <Typography variant="body2" color="text.secondary">
+                                            <Typography variant="body2" sx={{ color: '#737373' }}>
                                                 {stockQuery ? 'No matching stocks in this sector.' : 'No stocks to display.'}
                                             </Typography>
                                         </TableCell>
