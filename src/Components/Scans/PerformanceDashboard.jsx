@@ -143,7 +143,21 @@ const PerformanceDashboard = ({ selectedDate }) => {
                     exclusive
                     onChange={handleLookbackChange}
                     size="small"
-                    sx={{ bgcolor: 'var(--bg-primary)' }}
+                    sx={{
+                        bgcolor: '#fff',
+                        '& .MuiToggleButton-root': {
+                            color: '#71717a',
+                            borderColor: '#e4e4e7',
+                            '&.Mui-selected': {
+                                bgcolor: '#f4f4f5',
+                                color: '#18181b',
+                                borderColor: '#52525b',
+                            },
+                            '&.Mui-selected:hover': {
+                                bgcolor: '#e4e4e7',
+                            },
+                        },
+                    }}
                 >
                     <ToggleButton value={3} sx={{ px: 3, fontWeight: 600 }}>3 Days</ToggleButton>
                     <ToggleButton value={5} sx={{ px: 3, fontWeight: 600 }}>5 Days</ToggleButton>
@@ -182,11 +196,13 @@ const PerformanceDashboard = ({ selectedDate }) => {
                                             onClick={() => setSelectedStrategyType(strategy.scanType)}
                                             sx={{ 
                                                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start', py: 1.5,
-                                                '&.Mui-selected': { bgcolor: 'rgba(0, 120, 255, 0.08)' }
+                                                borderLeft: isSelected ? '3px solid #52525b' : '3px solid transparent',
+                                                '&.Mui-selected': { bgcolor: '#f4f4f5' },
+                                                '&.Mui-selected:hover': { bgcolor: '#ececef' },
                                             }}
                                         >
                                             <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', mb: 1 }}>
-                                                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isSelected ? 'primary.main' : 'text.primary' }}>
+                                                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isSelected ? '#18181b' : '#3f3f46' }}>
                                                     {strategy.scanType.toUpperCase()}
                                                 </Typography>
                                                 <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
@@ -240,23 +256,23 @@ const PerformanceDashboard = ({ selectedDate }) => {
                                         }}
                                     >
                                         <MenuItem onClick={() => handleAddToWatchlist('red')}>
-                                            <ListItemIcon><FlagIcon sx={{ color: '#ff4d4f' }} fontSize="small" /></ListItemIcon>
+                                            <ListItemIcon><FlagIcon sx={{ color: '#52525b' }} fontSize="small" /></ListItemIcon>
                                             <Typography variant="body2" fontWeight={500}>Red List</Typography>
                                         </MenuItem>
                                         <MenuItem onClick={() => handleAddToWatchlist('blue')}>
-                                            <ListItemIcon><FlagIcon sx={{ color: '#1890ff' }} fontSize="small" /></ListItemIcon>
+                                            <ListItemIcon><FlagIcon sx={{ color: '#52525b' }} fontSize="small" /></ListItemIcon>
                                             <Typography variant="body2" fontWeight={500}>Blue List</Typography>
                                         </MenuItem>
                                         <MenuItem onClick={() => handleAddToWatchlist('green')}>
-                                            <ListItemIcon><FlagIcon sx={{ color: '#52c41a' }} fontSize="small" /></ListItemIcon>
+                                            <ListItemIcon><FlagIcon sx={{ color: '#52525b' }} fontSize="small" /></ListItemIcon>
                                             <Typography variant="body2" fontWeight={500}>Green List</Typography>
                                         </MenuItem>
                                         <MenuItem onClick={() => handleAddToWatchlist('orange')}>
-                                            <ListItemIcon><FlagIcon sx={{ color: '#fa8c16' }} fontSize="small" /></ListItemIcon>
+                                            <ListItemIcon><FlagIcon sx={{ color: '#52525b' }} fontSize="small" /></ListItemIcon>
                                             <Typography variant="body2" fontWeight={500}>Orange List</Typography>
                                         </MenuItem>
                                         <MenuItem onClick={() => handleAddToWatchlist('purple')}>
-                                            <ListItemIcon><FlagIcon sx={{ color: '#722ed1' }} fontSize="small" /></ListItemIcon>
+                                            <ListItemIcon><FlagIcon sx={{ color: '#52525b' }} fontSize="small" /></ListItemIcon>
                                             <Typography variant="body2" fontWeight={500}>Purple List</Typography>
                                         </MenuItem>
                                         <MenuItem onClick={() => {

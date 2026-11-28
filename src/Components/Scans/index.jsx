@@ -423,10 +423,10 @@ const Scans = () => {
                                 sx={{
                                     height: 20,
                                     fontSize: '0.65rem',
-                                    fontWeight: 700,
-                                    bgcolor: turnData.direction === 'bullish' ? 'rgba(38, 166, 154, 0.1)' : turnData.direction === 'bearish' ? 'rgba(239, 83, 80, 0.1)' : 'rgba(158, 158, 158, 0.1)',
-                                    color: turnData.direction === 'bullish' ? '#26a69a' : turnData.direction === 'bearish' ? '#ef5350' : '#757575',
-                                    border: `1px solid ${turnData.direction === 'bullish' ? 'rgba(38, 166, 154, 0.3)' : turnData.direction === 'bearish' ? 'rgba(239, 83, 80, 0.3)' : 'rgba(158, 158, 158, 0.3)'}`
+                                    fontWeight: 600,
+                                    bgcolor: turnData.direction === 'bullish' ? '#f4f4f5' : '#fff',
+                                    color: turnData.direction === 'bullish' ? '#18181b' : '#71717a',
+                                    border: `1px solid ${turnData.direction === 'bullish' ? '#d4d4d8' : '#e4e4e7'}`
                                 }}
                             />
                         )}
@@ -462,88 +462,28 @@ const Scans = () => {
             flex: 1,
             minWidth: 120,
             renderCell: (params) => {
-                switch (params.value) {
-                    case 'dollarBO':
-                        return (
-                            <Box sx={{ color: '#26a69a', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowUpward fontSize="small" /> $
-                            </Box>
-                        );
-                    case 'dollarBD':
-                        return (
-                            <Box sx={{ color: '#ef5350', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowDownward fontSize="small" /> $
-                            </Box>
-                        );
-                    case 'newHigh':
-                        return (
-                            <Box sx={{ color: '#1976d2', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <TrendingUp fontSize="small" /> New High
-                            </Box>
-                        );
-                    case '4PercentBO':
-                        return (
-                            <Box sx={{ color: '#26a69a', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowUpward fontSize="small" /> 4%
-                            </Box>
-                        );
-                    case '4PercentBD':
-                        return (
-                            <Box sx={{ color: '#ef5350', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowDownward fontSize="small" /> 4%
-                            </Box>
-                        );
-                    case 'sltbBO':
-                        return (
-                            <Box sx={{ color: '#26a69a', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowUpward fontSize="small" /> SLTB
-                            </Box>
-                        );
-                    case 'sltbBD':
-                        return (
-                            <Box sx={{ color: '#ef5350', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowDownward fontSize="small" /> SLTB
-                            </Box>
-                        );
-                    case 'bullishReversal':
-                        return (
-                            <Box sx={{ color: '#26a69a', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowUpward fontSize="small" /> Rev Bull
-                            </Box>
-                        );
-                    case 'bullishAnts':
-                        return (
-                            <Box sx={{ color: '#1976d2', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <TrendingUp fontSize="small" /> Ants
-                            </Box>
-                        );
-                    case 'up8Pct5d':
-                        return (
-                            <Box sx={{ color: '#26a69a', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowUpward fontSize="small" /> 5d 8%
-                            </Box>
-                        );
-                    case 'down8Pct5d':
-                        return (
-                            <Box sx={{ color: '#ef5350', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowDownward fontSize="small" /> 5d 8%
-                            </Box>
-                        );
-                    case 'up20Pct5d':
-                        return (
-                            <Box sx={{ color: '#26a69a', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowUpward fontSize="small" /> 5d 20%
-                            </Box>
-                        );
-                    case 'down20Pct5d':
-                        return (
-                            <Box sx={{ color: '#ef5350', display: 'flex', alignItems: 'center', fontWeight: 'bold', gap: 0.5 }}>
-                                <ArrowDownward fontSize="small" /> 5d 20%
-                            </Box>
-                        );
-                    default:
-                        return params.value;
-                }
+                const scanBadges = {
+                    dollarBO: { icon: <ArrowUpward fontSize="small" />, label: '$', up: true },
+                    dollarBD: { icon: <ArrowDownward fontSize="small" />, label: '$', up: false },
+                    newHigh: { icon: <TrendingUp fontSize="small" />, label: 'New High', up: true },
+                    '4PercentBO': { icon: <ArrowUpward fontSize="small" />, label: '4%', up: true },
+                    '4PercentBD': { icon: <ArrowDownward fontSize="small" />, label: '4%', up: false },
+                    sltbBO: { icon: <ArrowUpward fontSize="small" />, label: 'SLTB', up: true },
+                    sltbBD: { icon: <ArrowDownward fontSize="small" />, label: 'SLTB', up: false },
+                    bullishReversal: { icon: <ArrowUpward fontSize="small" />, label: 'Rev Bull', up: true },
+                    bullishAnts: { icon: <TrendingUp fontSize="small" />, label: 'Ants', up: true },
+                    up8Pct5d: { icon: <ArrowUpward fontSize="small" />, label: '5d 8%', up: true },
+                    down8Pct5d: { icon: <ArrowDownward fontSize="small" />, label: '5d 8%', up: false },
+                    up20Pct5d: { icon: <ArrowUpward fontSize="small" />, label: '5d 20%', up: true },
+                    down20Pct5d: { icon: <ArrowDownward fontSize="small" />, label: '5d 20%', up: false },
+                };
+                const badge = scanBadges[params.value];
+                if (!badge) return params.value;
+                return (
+                    <Box sx={{ color: badge.up ? '#18181b' : '#71717a', display: 'flex', alignItems: 'center', fontWeight: badge.up ? 700 : 500, gap: 0.5 }}>
+                        {badge.icon} {badge.label}
+                    </Box>
+                );
             }
         },
         {
@@ -568,7 +508,22 @@ const Scans = () => {
                 if (val === undefined || val === null) return '-';
                 const isPositive = val >= 0;
                 return (
-                    <Box sx={{ color: isPositive ? '#26a69a' : '#ef5350', fontWeight: 'bold' }}>
+                    <Box
+                        component="span"
+                        sx={{
+                            display: 'inline-block',
+                            px: 1,
+                            py: 0.2,
+                            borderRadius: 1,
+                            bgcolor: isPositive ? '#f4f4f5' : '#fff',
+                            color: isPositive ? '#18181b' : '#71717a',
+                            border: '1px solid',
+                            borderColor: isPositive ? '#d4d4d8' : '#e4e4e7',
+                            fontWeight: isPositive ? 700 : 500,
+                            fontSize: '0.78rem',
+                            fontVariantNumeric: 'tabular-nums',
+                        }}
+                    >
                         {isPositive ? '+' : ''}{Number(val).toFixed(2)}%
                     </Box>
                 );
@@ -605,15 +560,15 @@ const Scans = () => {
                 return (
                     <Chip
                         size="small"
-                        icon={isBull ? <ArrowUpward style={{ color: '#059669', fontSize: '0.9rem' }} /> : isBear ? <ArrowDownward style={{ color: '#dc2626', fontSize: '0.9rem' }} /> : undefined}
+                        icon={isBull ? <ArrowUpward style={{ color: '#18181b', fontSize: '0.9rem' }} /> : isBear ? <ArrowDownward style={{ color: '#71717a', fontSize: '0.9rem' }} /> : undefined}
                         label={isBull ? 'Bullish' : isBear ? 'Bearish' : 'Neutral'}
                         sx={{
-                            bgcolor: isBull ? '#ecfdf5' : isBear ? '#fef2f2' : '#f1f5f9',
-                            color: isBull ? '#047857' : isBear ? '#b91c1c' : '#475569',
-                            borderColor: isBull ? '#a7f3d0' : isBear ? '#fecaca' : '#cbd5e1',
+                            bgcolor: isBull ? '#f4f4f5' : isBear ? '#fff' : '#fafafa',
+                            color: isBull ? '#18181b' : '#71717a',
+                            borderColor: isBull ? '#d4d4d8' : '#e4e4e7',
                             borderWidth: 1,
                             borderStyle: 'solid',
-                            fontWeight: 700,
+                            fontWeight: 600,
                             fontSize: '0.7rem',
                             height: 24,
                             '& .MuiChip-icon': { color: 'inherit !important' }
@@ -682,7 +637,7 @@ const Scans = () => {
                         size="small"
                         variant="outlined"
                         onClick={() => { setScanType(params.row.id); setViewType('table'); }}
-                        sx={{ textTransform: 'none', borderRadius: 1.5, fontWeight: 600, color: '#000', borderColor: '#cbd5e1', '&:hover': { bgcolor: '#f8fafc', borderColor: '#000' } }}
+                        sx={{ textTransform: 'none', borderRadius: 1.5, fontWeight: 600, color: '#27272a', borderColor: '#e4e4e7', '&:hover': { bgcolor: '#f4f4f5', borderColor: '#52525b' } }}
                     >
                         View Scans
                     </Button>
@@ -690,7 +645,7 @@ const Scans = () => {
                         size="small"
                         variant="outlined"
                         onClick={() => handleOpenAddWl(params.row.symbols)}
-                        sx={{ textTransform: 'none', borderRadius: 1.5, fontWeight: 600, color: '#000', borderColor: '#cbd5e1', '&:hover': { bgcolor: '#f8fafc', borderColor: '#000' } }}
+                        sx={{ textTransform: 'none', borderRadius: 1.5, fontWeight: 600, color: '#27272a', borderColor: '#e4e4e7', '&:hover': { bgcolor: '#f4f4f5', borderColor: '#52525b' } }}
                     >
                         + Add to WL
                     </Button>
@@ -714,13 +669,13 @@ const Scans = () => {
                 onClick={() => setScanType(value)}
                 style={{
                     appearance: 'none',
-                    background: isActive ? 'black' : 'transparent',
-                    color: isActive ? 'white' : 'var(--text-secondary)',
-                    border: isActive ? '1px solid black' : '1px solid transparent',
+                    background: isActive ? '#f4f4f5' : 'transparent',
+                    color: isActive ? '#18181b' : '#71717a',
+                    border: isActive ? '1px solid #52525b' : '1px solid transparent',
                     borderRadius: '9999px',
                     padding: '0.25rem 0.75rem',
                     fontSize: '0.875rem',
-                    fontWeight: 500,
+                    fontWeight: isActive ? 600 : 500,
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                     display: 'flex',
@@ -729,14 +684,14 @@ const Scans = () => {
                 }}
                 onMouseEnter={(e) => {
                     if (!isActive) {
-                        e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
-                        e.currentTarget.style.color = 'var(--text-primary)';
+                        e.currentTarget.style.backgroundColor = '#f4f4f5';
+                        e.currentTarget.style.color = '#18181b';
                     }
                 }}
                 onMouseLeave={(e) => {
                     if (!isActive) {
                         e.currentTarget.style.backgroundColor = 'transparent';
-                        e.currentTarget.style.color = 'var(--text-secondary)';
+                        e.currentTarget.style.color = '#71717a';
                     }
                 }}
             >
@@ -744,8 +699,8 @@ const Scans = () => {
                 {count !== undefined && (
                     <span style={{
                         fontSize: '0.75rem',
-                        opacity: isActive ? 0.8 : 0.6,
-                        backgroundColor: isActive ? 'rgba(255,255,255,0.2)' : 'var(--bg-secondary)',
+                        color: isActive ? '#27272a' : '#71717a',
+                        backgroundColor: isActive ? '#e4e4e7' : '#f4f4f5',
                         padding: '0 4px',
                         borderRadius: '4px',
                         minWidth: '16px',
@@ -772,8 +727,11 @@ const Scans = () => {
                             value={activeTab}
                             onChange={(e, newValue) => setActiveTab(newValue)}
                             textColor="inherit"
-                            indicatorColor="primary"
-                            sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none', fontWeight: 600 } }}
+                            sx={{
+                                minHeight: 36,
+                                '& .MuiTabs-indicator': { bgcolor: '#27272a' },
+                                '& .MuiTab-root': { minHeight: 36, textTransform: 'none', fontWeight: 600, color: '#71717a', '&.Mui-selected': { color: '#18181b' } },
+                            }}
                         >
                             <Tab label="Live Daily Scans" />
                             <Tab label="Historical Performance" />
@@ -791,11 +749,11 @@ const Scans = () => {
                                     textTransform: 'none',
                                     fontWeight: 600,
                                     borderRadius: 1.5,
-                                    borderColor: 'var(--border-color)',
-                                    color: 'text.primary',
+                                    borderColor: '#e4e4e7',
+                                    color: '#27272a',
                                     '&:hover': {
-                                        borderColor: 'primary.main',
-                                        bgcolor: 'rgba(25, 118, 210, 0.04)'
+                                        borderColor: '#52525b',
+                                        bgcolor: '#f4f4f5'
                                     }
                                 }}
                             >
@@ -811,11 +769,11 @@ const Scans = () => {
                                     textTransform: 'none',
                                     fontWeight: 600,
                                     borderRadius: 1.5,
-                                    borderColor: 'var(--border-color)',
-                                    color: 'text.primary',
+                                    borderColor: '#e4e4e7',
+                                    color: '#27272a',
                                     '&:hover': {
-                                        borderColor: 'primary.main',
-                                        bgcolor: 'rgba(25, 118, 210, 0.04)'
+                                        borderColor: '#52525b',
+                                        bgcolor: '#f4f4f5'
                                     }
                                 }}
                             >
@@ -826,15 +784,15 @@ const Scans = () => {
                                 onClick={() => fetchScans(true)}
                                 disabled={loading}
                                 sx={{
-                                    bgcolor: '#000',
+                                    bgcolor: '#27272a',
                                     color: '#fff',
                                     height: 36,
                                     px: 3,
                                     textTransform: 'none',
                                     fontWeight: 600,
                                     borderRadius: 1.5,
-                                    '&:hover': { bgcolor: '#333' },
-                                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                                    '&:hover': { bgcolor: '#3f3f46' },
+                                    boxShadow: 'none'
                                 }}
                             >
                                 Refresh
@@ -934,7 +892,7 @@ const Scans = () => {
                         <Button
                             variant="outlined"
                             onClick={handleOpenTimeFilter}
-                            sx={{ height: 40, borderColor: 'var(--border-color)', color: 'text.primary', '&:hover': { borderColor: 'primary.main' }, textTransform: 'none', borderRadius: 1.5 }}
+                            sx={{ height: 40, borderColor: '#e4e4e7', color: '#27272a', '&:hover': { borderColor: '#52525b', bgcolor: '#f4f4f5' }, textTransform: 'none', borderRadius: 1.5 }}
                         >
                             {startTime || endTime ?
                                 `Time: ${startTime ? startTime.format('HH:mm') : 'Start'} - ${endTime ? endTime.format('HH:mm') : 'End'}`
@@ -971,7 +929,7 @@ const Scans = () => {
                                 </Box>
                                 <Box sx={{ p: 2, pt: 0, display: 'flex', justifyContent: 'flex-end', gap: 2, bgcolor: 'var(--bg-primary)' }}>
                                     <Button onClick={handleClearTimeFilter} color="inherit">Clear</Button>
-                                    <Button variant="contained" onClick={handleCloseTimeFilter} sx={{ bgcolor: 'black', color: 'white', '&:hover': { bgcolor: '#333' }, textTransform: 'none' }}>Apply</Button>
+                                    <Button variant="contained" onClick={handleCloseTimeFilter} sx={{ bgcolor: '#27272a', color: 'white', '&:hover': { bgcolor: '#3f3f46' }, textTransform: 'none' }}>Apply</Button>
                                 </Box>
                             </LocalizationProvider>
                         </Popover>
@@ -1005,12 +963,13 @@ const Scans = () => {
                                                     p: '12px 16px',
                                                     cursor: 'pointer',
                                                     borderBottom: '1px solid var(--border-color)',
-                                                    bgcolor: isActive ? 'rgba(25, 118, 210, 0.08)' : 'transparent',
-                                                    '&:hover': { bgcolor: isActive ? 'rgba(25, 118, 210, 0.12)' : 'rgba(0,0,0,0.02)' },
+                                                    borderLeft: isActive ? '3px solid #52525b' : '3px solid transparent',
+                                                    bgcolor: isActive ? '#f4f4f5' : 'transparent',
+                                                    '&:hover': { bgcolor: isActive ? '#ececef' : '#fafafa' },
                                                     transition: 'all 0.15s ease'
                                                 }}
                                             >
-                                                <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: isActive ? 600 : 500, color: isActive ? 'primary.main' : 'var(--text-primary)' }}>
+                                                <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: isActive ? 700 : 500, color: isActive ? '#18181b' : 'var(--text-primary)' }}>
                                                     {t.details}
                                                 </Typography>
                                                 <Chip
@@ -1020,8 +979,8 @@ const Scans = () => {
                                                         height: 20,
                                                         fontSize: '0.75rem',
                                                         fontWeight: 600,
-                                                        bgcolor: isActive ? 'primary.main' : 'var(--bg-secondary)',
-                                                        color: isActive ? 'white' : 'inherit'
+                                                        bgcolor: isActive ? '#3f3f46' : '#f4f4f5',
+                                                        color: isActive ? '#fff' : '#52525b'
                                                     }}
                                                 />
                                             </Box>
@@ -1151,7 +1110,7 @@ const Scans = () => {
                         onClick={handleAddWlSubmit}
                         variant="contained"
                         size="small"
-                        sx={{ bgcolor: '#000', color: '#fff', '&:hover': { bgcolor: '#222' } }}
+                        sx={{ bgcolor: '#27272a', color: '#fff', '&:hover': { bgcolor: '#3f3f46' } }}
                         disabled={wlSelectedList === '__NEW__' && !wlNewListName.trim()}
                     >
                         Add to Watchlist
@@ -1165,7 +1124,12 @@ const Scans = () => {
                 onClose={() => setSnackbarOpen(false)}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
             >
-                <Alert onClose={() => setSnackbarOpen(false)} severity="success" sx={{ width: '100%', borderRadius: 2 }}>
+                <Alert
+                    onClose={() => setSnackbarOpen(false)}
+                    severity="info"
+                    icon={false}
+                    sx={{ width: '100%', borderRadius: 2, bgcolor: '#27272a', color: '#fff', '& .MuiAlert-action': { color: '#e4e4e7' } }}
+                >
                     {snackbarMessage}
                 </Alert>
             </Snackbar>
