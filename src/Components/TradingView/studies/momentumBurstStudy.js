@@ -36,13 +36,13 @@ export const createMomentumBurstStudy = (PineJS) => {
     };
 
     return {
-        name: "Momentum Burst",
+        name: "Momentum Burst & SLTB",
         metainfo: {
             _metainfoVersion: 51,
             id: "MomentumBurst@tv-basicstudies-1",
-            name: "Momentum Burst",
+            name: "Momentum Burst & SLTB",
             description: "Momentum Burst & SLTB",
-            shortDescription: "Stockbee signals",
+            shortDescription: "MB & SLTB",
             is_price_study: true,
             isCustomIndicator: true,
             plots: plots,
