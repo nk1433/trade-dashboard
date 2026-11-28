@@ -1,45 +1,58 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export function usePortfolioSocket(token) {
     const [porfolioWsUrl, setPorfolioWsUrl] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [refreshNonce, setRefreshNonce] = useState(0);
+
+    const refreshUrl = useCallback(() => {
+        setRefreshNonce((n) => n + 1);
+    }, []);
 
     useEffect(() => {
-        if (!token) return;
+        if (!token) {
+            setPorfolioWsUrl(null);
+            setLoading(false);
+            return;
+        }
+
+        let cancelled = false;
         setLoading(true);
         setError(null);
 
         const fetchUrl = async () => {
             try {
                 const baseUrl = 'https://api.upstox.com/v2/feed/portfolio-stream-feed/authorize';
-                // const updateTypes = 'order,gtt_orders,position,holding';
-                const params = new URLSearchParams({
-                    // update_types: updateTypes
-                });
-                const url = `${baseUrl}?${params.toString()}`
                 const headers = {
                     "Content-type": "application/json",
                     "Accept": "application/json",
                     Authorization: "Bearer " + token,
                 };
-                const response = await fetch(url, {
+                const response = await fetch(baseUrl, {
                     method: "GET",
-                    headers: headers,
+                    headers,
                 });
-                if (!response.ok) throw new Error("Network response was not ok");
+                if (!response.ok) throw new Error(`Portfolio authorize failed (${response.status})`);
                 const res = await response.json();
-                setPorfolioWsUrl(res.data.authorizedRedirectUri);
+                if (!cancelled) {
+                    setPorfolioWsUrl(res?.data?.authorizedRedirectUri || null);
+                }
             } catch (err) {
-                setError(err);
-                setPorfolioWsUrl(null);
+                if (!cancelled) {
+                    setError(err);
+                    setPorfolioWsUrl(null);
+                }
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         };
 
         fetchUrl();
-    }, [token]);
+        return () => {
+            cancelled = true;
+        };
+    }, [token, refreshNonce]);
 
-    return { porfolioWsUrl, loading, error };
+    return { porfolioWsUrl, loading, error, refreshUrl };
 }

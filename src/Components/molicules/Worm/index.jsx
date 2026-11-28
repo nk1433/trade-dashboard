@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo, useRef } from "react";
-import { useSelector } from "react-redux";
+import { useEffect, useState, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import CommonLineChart from "../CommonLineChart";
 import {
     Typography,
@@ -10,99 +10,33 @@ import {
     Grid,
 } from "@mui/material";
 import universe from '../../../index/universe.json';
+import { appendWormPoint, fetchWormData } from '../../../Store/upstoxs';
+import { computeWormSnapshot } from '../../../utils/wormMetrics';
 import IndustryVolumeShockers from './IndustryVolumeShockers';
 import TopVolumeShockers from './TopVolumeShockers';
 import SectorPriceMove from './SectorPriceMove';
 
 export default function MarketHighLowWormChart() {
-    const [seriesData, setSeriesData] = useState([]);
+    const dispatch = useDispatch();
     const [turnoverMode, setTurnoverMode] = useState('TOTAL'); // 'TOTAL' | 'UP' | 'DOWN'
     const [shockerTab, setShockerTab] = useState('TOP'); // 'TOP' | 'SECTOR'
     const [showCharts, setShowCharts] = useState(false);
     const theme = useTheme();
 
-    // Access live metrics from Redux
-    const { orderMetrics } = useSelector((state) => state.orders);
+    // Access live metrics and persistent Worm series from Redux
+    const { orderMetrics, wormSeries: seriesData = [] } = useSelector((state) => state.orders);
 
-    const orderMetricsRef = useRef(orderMetrics);
+    // Always sync shared persisted Worm history & EOD quotes from backend on open
     useEffect(() => {
-        orderMetricsRef.current = orderMetrics;
-    }, [orderMetrics]);
+        dispatch(fetchWormData());
+    }, [dispatch]);
 
+    // Seed an initial point immediately if backend & App sampler haven't pushed one yet
     useEffect(() => {
-        let isMounted = true;
-
-        const calculateLiveStats = () => {
-            let newHighCount = 0;
-            let newLowCount = 0;
-            let totalTurnover = 0;
-            let upTurnover = 0;
-            let downTurnover = 0;
-            const currentMetrics = orderMetricsRef.current || {};
-
-            // Iterate through the monitored list
-            universe.forEach(script => {
-                const metric = currentMetrics[script.instrument_key];
-
-                if (metric) {
-                    const ltp = metric.ltp || 0;
-                    const high = metric.dayHigh || 0;
-                    const low = metric.dayLow || 0;
-                    const vol = metric.dayVolume || 0;
-                    // Use open from metric or fallback if needed
-                    const open = metric.currentDayOpen || metric.open || ltp;
-
-                    if (ltp > 0 && vol > 0) {
-                        if (ltp === high) newHighCount++;
-                        if (ltp === low) newLowCount++;
-
-                        const turnover = (ltp * vol);
-
-                        // Total Turnover (Absolute Sum)
-                        totalTurnover += turnover;
-
-                        // Segregate Turnover based on price action relative to Open
-                        if (ltp >= open) {
-                            upTurnover += turnover;
-                        } else {
-                            downTurnover += turnover;
-                        }
-                    }
-                }
-            });
-
-            const now = new Date();
-            const timeLabel = now.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-            if (!isMounted) return;
-
-            // Update series data with sliding window
-            setSeriesData(prev => {
-                const updated = [
-                    ...prev,
-                    {
-                        time: timeLabel,
-                        newHighs: newHighCount,
-                        newLows: newLowCount,
-                        turnover: totalTurnover,
-                        upTurnover: upTurnover,
-                        downTurnover: downTurnover
-                    }
-                ];
-                // Keep last 60 points (~5 min with 5s interval)
-                return updated.slice(-60);
-            });
-        };
-
-        // Run calculation every 5 seconds for consolidated data
-        calculateLiveStats();
-        const interval = setInterval(calculateLiveStats, 5000);
-
-        return () => {
-            isMounted = false;
-            clearInterval(interval);
-        };
-    }, []); // Empty dependency array ensures it only runs on mount
+        if (seriesData.length > 0) return;
+        const point = computeWormSnapshot(orderMetrics, universe);
+        if (point) dispatch(appendWormPoint(point));
+    }, [orderMetrics, seriesData.length, dispatch]);
 
     const timePoints = useMemo(() => seriesData.map(pt => pt.time), [seriesData]);
     const newHighSeries = useMemo(() => seriesData.map(pt => pt.newHighs), [seriesData]);

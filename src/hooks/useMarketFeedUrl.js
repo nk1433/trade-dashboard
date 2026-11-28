@@ -1,15 +1,23 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export function useMarketFeedUrl(token) {
     const [wsUrl, setWsUrl] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [refreshNonce, setRefreshNonce] = useState(0);
+
+    const refreshUrl = useCallback(() => {
+        setRefreshNonce((n) => n + 1);
+    }, []);
 
     useEffect(() => {
         if (!token) {
             setWsUrl(null);
+            setLoading(false);
             return;
         }
+
+        let cancelled = false;
         setLoading(true);
         setError(null);
 
@@ -22,22 +30,29 @@ export function useMarketFeedUrl(token) {
                 };
                 const response = await fetch(url, {
                     method: "GET",
-                    headers: headers,
+                    headers,
                 });
-                if (!response.ok) throw new Error("Network response was not ok");
+                if (!response.ok) throw new Error(`Authorize failed (${response.status})`);
                 const res = await response.json();
-                setWsUrl(res.data.authorizedRedirectUri);
+                if (!cancelled) {
+                    setWsUrl(res?.data?.authorizedRedirectUri || null);
+                }
             } catch (err) {
                 console.error("useMarketFeedUrl: Error fetching URL", err);
-                setError(err);
-                setWsUrl(null);
+                if (!cancelled) {
+                    setError(err);
+                    setWsUrl(null);
+                }
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         };
 
         fetchUrl();
-    }, [token]);
+        return () => {
+            cancelled = true;
+        };
+    }, [token, refreshNonce]);
 
-    return { wsUrl, loading, error };
+    return { wsUrl, loading, error, refreshUrl };
 }

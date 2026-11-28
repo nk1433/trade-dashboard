@@ -1,6 +1,12 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { calculateAllocationIntent, computeMetrics } from "../utils/calculateMetrics";
 import moment from "moment";
+import universeList from "../index/universe.json";
+
+const universeByKey = universeList.reduce((acc, s) => {
+    acc[s.instrument_key] = s;
+    return acc;
+}, {});
 
 
 const getMarketQuote = async (instrumentKey) => {
@@ -38,6 +44,21 @@ const getStats = async () => {
 export const getStatsForScripts = createAsyncThunk('Orders/getStats', async () => {
     const response = await getStats();
     return response.data;
+});
+
+export const fetchWormData = createAsyncThunk('Orders/fetchWormData', async ({ refresh = false } = {}) => {
+    const env = import.meta.env.VITE_ENV;
+    const baseUrl = env === 'DEV' ? 'http://localhost:3015' : import.meta.env.VITE_PROD_HOST;
+    const response = await fetch(`${baseUrl}/api/worm${refresh ? '?refresh=true' : ''}`, {
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        },
+    });
+    if (!response.ok) throw new Error(`Failed to fetch worm data (${response.status})`);
+    const json = await response.json();
+    return json.data || { date: null, points: [], latestQuotes: {} };
 });
 
 export const updateWatchlistWithMetrics = async (liveFeed, scriptMap, portfolio, stats, settings) => {
@@ -101,6 +122,7 @@ export const updateWatchlistWithMetrics = async (liveFeed, scriptMap, portfolio,
             currentMinuteVolume,
             maxAllocation,
             trendIntensity,
+            isFallback: latestDayFeed.isFallback || false,
         });
 
         if (!acc.metrics) acc.metrics = {};
@@ -240,12 +262,12 @@ export const updateWatchlistWithMetrics = async (liveFeed, scriptMap, portfolio,
 };
 
 
-// Updated thunk to populate metrics from Stats (no API calls)
+// Updated thunk to populate metrics from Stats + any cached backend EOD quotes (no Upstox user token required)
 export const fetchAndCalculateInitialMetrics = createAsyncThunk('Orders/fetchAndCalculateInitialMetrics', async (scripts, { getState }) => {
-    const { portfolio, settings, orders: { stats }, marketStatus } = getState();
+    const { portfolio, settings, orders: { stats, orderMetrics: existingMetrics }, marketStatus } = getState();
     const holidays = marketStatus?.holidays || [];
 
-    // Construct "liveFeed" structure from Stats data
+    // Construct "liveFeed" structure from existing backend EOD quotes (if loaded) or Stats data
     const feeds = {};
     const scriptMap = {};
     console.log(scripts.length, 'scripts');
@@ -268,7 +290,34 @@ export const fetchAndCalculateInitialMetrics = createAsyncThunk('Orders/fetchAnd
         scriptMap[instrumentKey] = { name, tradingsymbol };
 
         const stat = stats[instrumentKey];
-        if (stat) {
+        const cached = existingMetrics?.[instrumentKey];
+        if (cached && cached.ltp > 0 && cached.dayVolume > 0) {
+            const ts = new Date().toISOString();
+            feeds[instrumentKey] = {
+                fullFeed: {
+                    marketFF: {
+                        marketOHLC: {
+                            ohlc: [
+                                {
+                                    interval: '1d',
+                                    open: cached.currentDayOpen || cached.open || cached.ltp,
+                                    high: cached.dayHigh || cached.high || cached.ltp,
+                                    low: cached.dayLow || cached.low || cached.ltp,
+                                    close: cached.ltp,
+                                    vol: cached.dayVolume,
+                                    ts,
+                                    isFallback: true,
+                                },
+                                {
+                                    interval: 'I1',
+                                    open: cached.ltp, high: cached.ltp, low: cached.ltp, close: cached.ltp, vol: 0, ts
+                                }
+                            ]
+                        }
+                    }
+                }
+            };
+        } else if (stat) {
             // Map stats to OHLC format expected by updateWatchlistWithMetrics
             // Assuming stats contains basic price info. If not, we fallback to lastPrice.
             const price = stat.lastPrice || 0;
@@ -482,8 +531,47 @@ const orders = createSlice({
         holdings: [],
         newHighs: [],
         bullishReversal: [],
+        wormSeries: [],
     },
     reducers: {
+        applyBatchLiveUpdate(state, action) {
+            const {
+                metrics, bullishMB, bearishMB,
+                bullishSLTB, bearishSLTB, bullishAnts,
+                dollar, bearishDollar,
+            } = action.payload || {};
+
+            if (metrics && Object.keys(metrics).length > 0) {
+                Object.assign(state.orderMetrics, metrics);
+            }
+            if (bullishMB && Object.keys(bullishMB).length > 0) {
+                Object.assign(state.bullishBurst, bullishMB);
+            }
+            if (bearishMB && Object.keys(bearishMB).length > 0) {
+                Object.assign(state.bearishBurst, bearishMB);
+            }
+            if (bullishSLTB && Object.keys(bullishSLTB).length > 0) {
+                Object.assign(state.bullishSLTB, bullishSLTB);
+            }
+            if (bearishSLTB && Object.keys(bearishSLTB).length > 0) {
+                Object.assign(state.bearishSLTB, bearishSLTB);
+            }
+            if (bullishAnts && Object.keys(bullishAnts).length > 0) {
+                Object.assign(state.bullishAnts, bullishAnts);
+            }
+            if (dollar && Object.keys(dollar).length > 0) {
+                Object.assign(state.dollar, dollar);
+            }
+            if (bearishDollar && Object.keys(bearishDollar).length > 0) {
+                Object.assign(state.bearishDollar, bearishDollar);
+            }
+        },
+        appendWormPoint(state, action) {
+            state.wormSeries.push(action.payload);
+            if (state.wormSeries.length > 240) {
+                state.wormSeries = state.wormSeries.slice(-240);
+            }
+        },
         setOrderMetrics(state, action) {
             const newMetrics = action.payload;
             state.orderMetrics = {
@@ -577,7 +665,14 @@ const orders = createSlice({
         builder.addCase(fetchAndCalculateInitialMetrics.fulfilled, (state, action) => {
             const { metrics, bullishMB, bearishMB, bullishSLTB, bearishSLTB, bullishAnts, dollar, bearishDollar, newHighs, bullishReversal } = action.payload;
 
-            state.orderMetrics = metrics;
+            // Preserve any richer live WS or backend EOD quotes already in state.orderMetrics
+            const mergedMetrics = { ...metrics };
+            for (const [ik, existing] of Object.entries(state.orderMetrics || {})) {
+                if (existing && (existing.dayVolume > 0 || !existing.isFallback)) {
+                    mergedMetrics[ik] = existing;
+                }
+            }
+            state.orderMetrics = mergedMetrics;
             state.bullishBurst = bullishMB;
             state.bearishBurst = bearishMB;
             state.bullishSLTB = bullishSLTB;
@@ -587,6 +682,68 @@ const orders = createSlice({
             state.bearishDollar = bearishDollar;
             state.newHighs = newHighs;
             state.bullishReversal = bullishReversal;
+        });
+        builder.addCase(fetchWormData.fulfilled, (state, action) => {
+            const { points = [], latestQuotes = {} } = action.payload || {};
+
+            if (Array.isArray(points) && points.length > 0) {
+                const lastBackendTs = points[points.length - 1]?.ts || 0;
+                const newerLocal = (state.wormSeries || []).filter((p) => (p.ts || 0) > lastBackendTs);
+                state.wormSeries = [...points, ...newerLocal].slice(-240);
+            }
+
+            if (latestQuotes && typeof latestQuotes === 'object') {
+                for (const [ik, q] of Object.entries(latestQuotes)) {
+                    const existing = state.orderMetrics[ik];
+                    const hasLiveData = existing && !existing.isFallback && existing.dayVolume > 0;
+                    if (!hasLiveData && q && q.ltp > 0) {
+                        const meta = universeByKey[ik] || {};
+                        const stat = state.stats?.[ik] || {};
+                        const lastStatClose = Number(stat.lastPrice) || 0;
+                        const prev1Close = Number(stat.closePrev1) || 0;
+                        const prevClose = prev1Close > 0 && Math.abs(q.ltp - lastStatClose) < 0.01 ? prev1Close : lastStatClose;
+                        const open = Number(q.open) || q.ltp;
+                        const high = Number(q.high) || q.ltp;
+                        const low = Number(q.low) || q.ltp;
+                        const vol = Number(q.vol) || 0;
+                        const refClose = prevClose > 0 ? prevClose : open;
+                        const priceChange = refClose > 0 ? q.ltp - refClose : 0;
+                        const changePercentage = refClose > 0 ? (priceChange / refClose) * 100 : 0;
+                        const gapPercentage = prevClose > 0 ? ((open - prevClose) / prevClose) * 100 : 0;
+                        const isUpDay = q.ltp >= open;
+                        const barClosingStrength =
+                            high > low
+                                ? (isUpDay ? ((q.ltp - low) / (high - low)) * 100 : ((high - q.ltp) / (high - low)) * 100)
+                                : 0;
+                        const avgVol21d = Number(stat.avgVolume21d) || 0;
+                        const relativeVolumePercentage = avgVol21d > 0 ? (vol / avgVol21d) * 100 : 0;
+
+                        state.orderMetrics[ik] = {
+                            ...(existing || {}),
+                            symbol: existing?.symbol || meta.tradingsymbol,
+                            scriptName: existing?.scriptName || meta.name || meta.tradingsymbol || '',
+                            instrumentKey: ik,
+                            ltp: q.ltp,
+                            currentDayOpen: open,
+                            open,
+                            high,
+                            low,
+                            dayHigh: high,
+                            dayLow: low,
+                            dayVolume: vol,
+                            tradedValue: (vol * q.ltp) / 10000000,
+                            priceChange: Number(priceChange.toFixed(2)),
+                            changePercentage: changePercentage.toFixed(2),
+                            gapPercentage: gapPercentage.toFixed(2),
+                            barClosingStrength: Math.round(barClosingStrength),
+                            relativeVolumePercentage: relativeVolumePercentage.toFixed(2),
+                            isUpDay,
+                            trendIntensity: existing?.trendIntensity ?? (parseFloat(stat.trendIntensity) || 0),
+                            isFallback: true,
+                        };
+                    }
+                }
+            }
         });
         builder.addCase(getStatsForScripts.fulfilled, (state, action) => {
             state.stats = action.payload;
@@ -603,6 +760,7 @@ const orders = createSlice({
 
 export default orders.reducer;
 export const {
+    applyBatchLiveUpdate, appendWormPoint,
     setOrderMetrics, setLiveFeed, setBullishMB,
     setBearishMB, setBullishSLTB, setBearishSLTB,
     setBullishAnts, setDollarBo, setBearishDollarBo,

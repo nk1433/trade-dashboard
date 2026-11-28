@@ -215,27 +215,33 @@ export const computeMetrics = async (context) => {
     trendIntensity,
   } = context;
 
-  let barClosingStrength = ((ltp - lowPrice) / (high - lowPrice)) * 100;
+  let barClosingStrength = high > lowPrice ? ((ltp - lowPrice) / (high - lowPrice)) * 100 : 0;
   const isUpDay = ltp >= currentDayOpen; // true if up day or flat
 
-  if (!isUpDay) {
+  if (!isUpDay && high > lowPrice) {
     barClosingStrength = ((high - ltp) / (high - lowPrice)) * 100;
   }
 
   const threshold = currentDayOpen * 0.99;
   const instrumentStats = stats[instrumentKey] || {};
-  const { lastPrice, avgVolume21d, avgValueVolume21d } = instrumentStats;
+  const { lastPrice, avgVolume21d, avgValueVolume21d, closePrev1 } = instrumentStats;
 
   const avgVolume = avgVolume21d;
-  const previousDayClose = lastPrice;
-  const gapPercentage = ((currentDayOpen - previousDayClose) / previousDayClose) * 100;
-  const intradayChangePercentage = ((ltp - currentDayOpen) / currentDayOpen) * 100;
+  const parsedLastPrice = Number(lastPrice) || 0;
+  const parsedPrev1 = Number(closePrev1) || 0;
+  // In fallback/EOD mode, if stats.lastPrice already equals today's/last EOD ltp, compare against closePrev1
+  const previousDayClose =
+    context.isFallback && parsedPrev1 > 0 && Math.abs(ltp - parsedLastPrice) < 0.01
+      ? parsedPrev1
+      : parsedLastPrice;
+  const gapPercentage = previousDayClose > 0 ? ((currentDayOpen - previousDayClose) / previousDayClose) * 100 : 0;
+  const intradayChangePercentage = currentDayOpen > 0 ? ((ltp - currentDayOpen) / currentDayOpen) * 100 : 0;
 
   // User requested summation of changePercentage (intraday) and gapUp percentage
   const changePercentage = intradayChangePercentage + gapPercentage;
 
   // Calculate price change
-  const priceChange = ltp - previousDayClose;
+  const priceChange = previousDayClose > 0 ? ltp - previousDayClose : 0;
 
   const maxAlloc = context.maxAllocation || 15;
   let allocation;

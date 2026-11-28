@@ -17,8 +17,9 @@ import Scans from './Components/Scans';
 import { fetchUpstoxToken } from './Store/authSlice';
 import { fetchUserSettings } from './Store/portfolio';
 import { useUpstoxWS } from './hooks/useUpstoxWS';
-import { getStatsForScripts, fetchAndCalculateInitialMetrics } from './Store/upstoxs';
-import { fetchPaperTradesAsync, updatePaperHoldingsLTP } from './Store/paperTradeSlice';
+import { getStatsForScripts, fetchAndCalculateInitialMetrics, appendWormPoint, fetchWormData } from './Store/upstoxs';
+import { computeWormSnapshot } from './utils/wormMetrics';
+import { fetchPaperTradesAsync, updatePaperHoldingsLTP, evaluatePaperOrdersAsync } from './Store/paperTradeSlice';
 import { fetchMarketTimings, fetchHolidays, updateMarketStatus } from './Store/marketStatusSlice';
 import HolidayBanner from './Components/molicules/HolidayBanner';
 import MarketStatusToast from './Components/molicules/MarketStatusToast';
@@ -47,7 +48,8 @@ const App = () => {
   const { token: upstoxToken } = useSelector((state) => state.auth);
   const { orderMetrics, stats } = useSelector((state) => state.orders);
   const { marketStatus } = useSelector((state) => state.marketStatus);
-  const { holdings } = useSelector((state) => state.paperTrade);
+  const { holdings, orders: paperOrders } = useSelector((state) => state.paperTrade);
+  const evaluatingPaperRef = useRef(false);
 
   useEffect(() => {
     if (!upstoxToken && localStorage.getItem('token')) {
@@ -65,6 +67,7 @@ const App = () => {
 
   const [appInitialized, setAppInitialized] = useState(false);
   const hasFetchedData = useRef(false);
+  const hasInitializedMetrics = useRef(false);
 
   // Fetch stats only once after user logs in
   useEffect(() => {
@@ -73,9 +76,12 @@ const App = () => {
     if (appToken && !hasFetchedData.current) {
       hasFetchedData.current = true;
       const fetchData = async () => {
-        await dispatch(getStatsForScripts());
-        await dispatch(fetchUserSettings());
-        await dispatch(fetchPaperTradesAsync());
+        await Promise.all([
+          dispatch(getStatsForScripts()),
+          dispatch(fetchWormData()),
+          dispatch(fetchUserSettings()),
+          dispatch(fetchPaperTradesAsync()),
+        ]);
         setAppInitialized(true);
       };
       fetchData();
@@ -84,19 +90,18 @@ const App = () => {
     // Reset if user logs out
     if (!appToken && hasFetchedData.current) {
       hasFetchedData.current = false;
+      hasInitializedMetrics.current = false;
       setAppInitialized(false);
     }
   }, [dispatch, location.pathname]);
 
-  // Fetch Initial Metrics if Market is Closed or Metrics Empty
+  // Populate baseline symbol table from backend stats + EOD quotes + scans once initial fetch completes
   useEffect(() => {
-    // Ensuring stats are loaded before creating metrics
-    if (upstoxToken && stats && Object.keys(stats).length > 0 && (marketStatus === 'CLOSED' || !orderMetrics || Object.keys(orderMetrics).length === 0)) {
-      if (!orderMetrics || Object.keys(orderMetrics).length === 0) {
-        dispatch(fetchAndCalculateInitialMetrics(universe));
-      }
+    if (appInitialized && stats && Object.keys(stats).length > 0 && !hasInitializedMetrics.current) {
+      hasInitializedMetrics.current = true;
+      dispatch(fetchAndCalculateInitialMetrics(universe));
     }
-  }, [dispatch, upstoxToken, marketStatus, stats, orderMetrics]); // Run when stats update
+  }, [dispatch, appInitialized, stats]);
 
   // Global LTP Update Logic for Paper Holdings (from live WebSocket / orderMetrics)
   // Only fires for non-fallback metrics — i.e. real live WS prices when market is OPEN.
@@ -118,13 +123,33 @@ const App = () => {
       if (hasUpdate) {
         dispatch(updatePaperHoldingsLTP(ltpMap));
 
-        // Check for SL Hits
-        holdings.forEach(holding => {
-          const currentLTP = ltpMap[holding.symbol];
-          if (currentLTP && holding.sl && holding.sl > 0) {
-            // if (currentLTP <= holding.sl) { /* auto-exit logic */ }
+        // Evaluate pending breakout/limit orders & active holding stop-losses on live ticks
+        const pendingOrders = (paperOrders || []).filter((o) => o.status === 'PENDING');
+        const triggeredPrices = {};
+
+        for (const order of pendingOrders) {
+          const px = Number(ltpMap[order.symbol]);
+          if (!(px > 0)) continue;
+          const target = Number(order.triggerPrice) > 0 ? Number(order.triggerPrice) : Number(order.price);
+          const condition = order.triggerCondition || (order.type === 'BUY' ? 'LTE' : 'GTE');
+          if ((condition === 'GTE' && px >= target) || (condition === 'LTE' && px <= target)) {
+            triggeredPrices[order.symbol] = px;
           }
-        });
+        }
+
+        for (const holding of holdings) {
+          const px = Number(ltpMap[holding.symbol]);
+          if (px > 0 && holding.sl > 0 && px <= Number(holding.sl)) {
+            triggeredPrices[holding.symbol] = px;
+          }
+        }
+
+        if (Object.keys(triggeredPrices).length > 0 && !evaluatingPaperRef.current) {
+          evaluatingPaperRef.current = true;
+          dispatch(evaluatePaperOrdersAsync(triggeredPrices)).finally(() => {
+            evaluatingPaperRef.current = false;
+          });
+        }
       }
     }
   }, [orderMetrics, dispatch]); // Intentionally omitting holdings to avoid render loops
@@ -197,6 +222,28 @@ const App = () => {
 
     fetchClosedMarketLTP();
   }, [marketStatus, holdings.length, dispatch]); // Re-runs when market status or holding count changes
+
+  // Persistent Worm Chart sampler (runs every 5s in App so switching pages or closing/reopening the Worm drawer never resets Worm)
+  const orderMetricsRef = useRef(orderMetrics);
+  useEffect(() => {
+    orderMetricsRef.current = orderMetrics;
+  }, [orderMetrics]);
+
+  const marketStatusRef = useRef(marketStatus);
+  useEffect(() => {
+    marketStatusRef.current = marketStatus;
+  }, [marketStatus]);
+
+  useEffect(() => {
+    const sampleWorm = () => {
+      if (marketStatusRef.current !== 'OPEN') return;
+      const point = computeWormSnapshot(orderMetricsRef.current, universe);
+      if (point) dispatch(appendWormPoint(point));
+    };
+
+    const interval = setInterval(sampleWorm, 5000);
+    return () => clearInterval(interval);
+  }, [dispatch]);
 
   // Periodic Market Status Check (every minute)
   useEffect(() => {

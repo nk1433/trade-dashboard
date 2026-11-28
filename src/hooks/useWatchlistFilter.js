@@ -209,8 +209,41 @@ export const useWatchlistFilter = () => {
       }
     };
 
+    const handleAddSymbolsEvent = (event) => {
+      const { symbols, listName } = event.detail;
+      if (symbols && listName) {
+        setFlaggedStocks(prev => {
+          const next = { ...prev };
+          symbols.forEach(symbol => {
+            const currentFlags = Array.isArray(prev[symbol]) ? prev[symbol] : (prev[symbol] ? [prev[symbol]] : []);
+            if (!currentFlags.includes(listName)) {
+              next[symbol] = [...currentFlags, listName];
+            }
+          });
+          return next;
+        });
+      }
+    };
+
+    const handleCreateCustomListEvent = (event) => {
+      const { listName } = event.detail;
+      if (listName && listName.trim() !== '') {
+        const trimmed = listName.trim();
+        setCustomLists(prev => {
+          if (!prev.includes(trimmed)) return [...prev, trimmed];
+          return prev;
+        });
+      }
+    };
+
     window.addEventListener('TOGGLE_FLAG_EVENT', handleToggleFlagEvent);
-    return () => window.removeEventListener('TOGGLE_FLAG_EVENT', handleToggleFlagEvent);
+    window.addEventListener('ADD_SYMBOLS_EVENT', handleAddSymbolsEvent);
+    window.addEventListener('CREATE_CUSTOM_LIST_EVENT', handleCreateCustomListEvent);
+    return () => {
+      window.removeEventListener('TOGGLE_FLAG_EVENT', handleToggleFlagEvent);
+      window.removeEventListener('ADD_SYMBOLS_EVENT', handleAddSymbolsEvent);
+      window.removeEventListener('CREATE_CUSTOM_LIST_EVENT', handleCreateCustomListEvent);
+    };
   }, []);
 
 
@@ -297,9 +330,14 @@ export const useWatchlistFilter = () => {
         } else {
           list[instrumentKey] = {
             symbol: symbol,
+            scriptName: script ? (script.name || symbol) : symbol,
             instrumentKey: instrumentKey,
-            ltp: script ? script.last_price : 0,
-            changePercentage: 0
+            ltp: script ? (script.last_price || 0) : 0,
+            changePercentage: 0,
+            priceChange: 0,
+            barClosingStrength: 0,
+            gapPercentage: 0,
+            tradedValue: 0,
           };
         }
       }
