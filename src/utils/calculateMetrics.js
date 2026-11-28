@@ -229,11 +229,14 @@ export const computeMetrics = async (context) => {
   const avgVolume = avgVolume21d;
   const parsedLastPrice = Number(lastPrice) || 0;
   const parsedPrev1 = Number(closePrev1) || 0;
-  // In fallback/EOD mode, if stats.lastPrice already equals today's/last EOD ltp, compare against closePrev1
+  const explicitPrevClose = Number(context.prevClose) || 0;
+  // Prefer live/feed previous close when provided; in fallback/EOD mode avoid comparing today's EOD ltp against itself
   const previousDayClose =
-    context.isFallback && parsedPrev1 > 0 && Math.abs(ltp - parsedLastPrice) < 0.01
-      ? parsedPrev1
-      : parsedLastPrice;
+    explicitPrevClose > 0
+      ? explicitPrevClose
+      : context.isFallback && parsedPrev1 > 0 && Math.abs(ltp - parsedLastPrice) < 0.01
+        ? parsedPrev1
+        : parsedLastPrice;
   const gapPercentage = previousDayClose > 0 ? ((currentDayOpen - previousDayClose) / previousDayClose) * 100 : 0;
   const intradayChangePercentage = currentDayOpen > 0 ? ((ltp - currentDayOpen) / currentDayOpen) * 100 : 0;
 

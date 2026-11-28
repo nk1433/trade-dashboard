@@ -123,6 +123,7 @@ export const updateWatchlistWithMetrics = async (liveFeed, scriptMap, portfolio,
             maxAllocation,
             trendIntensity,
             isFallback: latestDayFeed.isFallback || false,
+            prevClose: Number(script.fullFeed?.marketFF?.ltpc?.cp) || 0,
         });
 
         if (!acc.metrics) acc.metrics = {};
@@ -701,7 +702,8 @@ const orders = createSlice({
                         const stat = state.stats?.[ik] || {};
                         const lastStatClose = Number(stat.lastPrice) || 0;
                         const prev1Close = Number(stat.closePrev1) || 0;
-                        const prevClose = prev1Close > 0 && Math.abs(q.ltp - lastStatClose) < 0.01 ? prev1Close : lastStatClose;
+                        const statPrevClose = prev1Close > 0 && Math.abs(q.ltp - lastStatClose) < 0.01 ? prev1Close : lastStatClose;
+                        const prevClose = Number(q.prevClose) > 0 ? Number(q.prevClose) : statPrevClose;
                         const open = Number(q.open) || q.ltp;
                         const high = Number(q.high) || q.ltp;
                         const low = Number(q.low) || q.ltp;
