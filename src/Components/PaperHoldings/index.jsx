@@ -1306,13 +1306,19 @@ const MonthlyRow = ({ row }) => {
                 <TableCell align="right">{row.avgLoss > 0 ? row.avgLoss.toFixed(2) + '%' : '-'}</TableCell>
                 <TableCell align="right">{row.winPercentage.toFixed(2)}%</TableCell>
                 <TableCell align="right">{row.totalTrades}</TableCell>
+                <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 500 }}>
+                    {row.totalPnl > 0 ? '+' : ''}₹{formatToIndianUnits(row.totalPnl)}
+                </TableCell>
+                <TableCell align="right" sx={{ color: '#0f172a', fontWeight: 500 }}>
+                    {row.totalPfImpact > 0 ? '+' : ''}{row.totalPfImpact.toFixed(2)}%
+                </TableCell>
                 <TableCell align="right">{row.lgGain > 0 ? row.lgGain.toFixed(2) + '%' : '-'}</TableCell>
                 <TableCell align="right">{row.lgLoss > 0 ? row.lgLoss.toFixed(2) + '%' : '-'}</TableCell>
                 <TableCell align="right">{Math.round(row.avgDaysGain)}</TableCell>
                 <TableCell align="right">{Math.round(row.avgDaysLoss)}</TableCell>
             </TableRow>
             <TableRow>
-                <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={10}>
+                <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={12}>
                     <Collapse in={open} timeout="auto" unmountOnExit>
                         <Box sx={{ margin: 1, bgcolor: '#fdfdfd', p: 2, borderRadius: 1, border: '1px solid #e0e0e0' }}>
                             <Typography variant="subtitle2" gutterBottom component="div" sx={{ fontWeight: 600 }}>
@@ -1374,6 +1380,21 @@ const MonthlyRow = ({ row }) => {
                                             <TableCell align="right">{trade.daysHeld}</TableCell>
                                         </TableRow>
                                     ))}
+                                    <TableRow sx={{ bgcolor: '#f8fafc', '& td': { fontWeight: 500, color: '#0f172a', borderTop: '1px solid #cbd5e1' } }}>
+                                        <TableCell colSpan={8}>
+                                            Total ({row.totalTrades} {row.totalTrades === 1 ? 'trade' : 'trades'})
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            {row.totalPnl > 0 ? '+' : ''}₹{formatToIndianUnits(row.totalPnl)}
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            {row.avgReturnPct > 0 ? '+' : ''}{row.avgReturnPct.toFixed(2)}% (avg)
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            {row.totalPfImpact > 0 ? '+' : ''}{row.totalPfImpact.toFixed(2)}%
+                                        </TableCell>
+                                        <TableCell align="right">{row.avgDaysHeld.toFixed(1)}</TableCell>
+                                    </TableRow>
                                 </TableBody>
                             </Table>
                         </Box>
@@ -1489,6 +1510,10 @@ const MonthlyTracker = () => {
 
             const avgDaysGain = winningTrades.length > 0 ? winningTrades.reduce((a, b) => a + b.daysHeld, 0) / winningTrades.length : 0;
             const avgDaysLoss = losingTrades.length > 0 ? losingTrades.reduce((a, b) => a + b.daysHeld, 0) / losingTrades.length : 0;
+            const totalPnl = trades.reduce((a, b) => a + b.pnl, 0);
+            const totalPfImpact = trades.reduce((a, b) => a + b.pfImpact, 0);
+            const avgReturnPct = totalTrades > 0 ? trades.reduce((a, b) => a + b.pnlPercentage, 0) / totalTrades : 0;
+            const avgDaysHeld = totalTrades > 0 ? trades.reduce((a, b) => a + b.daysHeld, 0) / totalTrades : 0;
 
             return {
                 month: monthStr,
@@ -1497,6 +1522,10 @@ const MonthlyTracker = () => {
                 avgLoss,
                 winPercentage,
                 totalTrades,
+                totalPnl,
+                totalPfImpact,
+                avgReturnPct,
+                avgDaysHeld,
                 lgGain,
                 lgLoss: Math.abs(lgLoss),
                 avgDaysGain,
@@ -1529,12 +1558,16 @@ const MonthlyTracker = () => {
 
         const winLossRatio = avgLossVal > 0 ? avgGainVal / avgLossVal : 0;
         const adjustedWinLossRatio = totalLossVal > 0 ? totalGainVal / totalLossVal : 0;
+        const totalPnl = completedTrades.reduce((acc, curr) => acc + curr.pnl, 0);
+        const totalPfImpact = completedTrades.reduce((acc, curr) => acc + curr.pfImpact, 0);
 
         return {
             winPercentage,
             avgGain,
             avgLoss,
             totalTrades,
+            totalPnl,
+            totalPfImpact,
             lgGain,
             lgLoss: Math.abs(lgLoss),
             avgDaysGain,
@@ -1572,6 +1605,8 @@ const MonthlyTracker = () => {
                             <TableCell align="right" sx={{ fontWeight: 'bold' }}>AVG LOSS</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 'bold' }}>WIN %</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 'bold' }}>TOTAL TRADES</TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 'bold' }}>NET P&L</TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 'bold' }}>PF IMPACT</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 'bold' }}>LG GAIN</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 'bold' }}>LG LOSS</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 'bold' }}>AVG DAYS GAINS</TableCell>
@@ -1583,17 +1618,23 @@ const MonthlyTracker = () => {
                             <MonthlyRow key={row.month} row={row} />
                         ))}
                         {monthlyStats.length > 0 && (
-                            <TableRow sx={{ bgcolor: '#f1f5f9' }}>
+                            <TableRow sx={{ bgcolor: '#f8fafc', '& td': { fontWeight: 500, color: '#0f172a' } }}>
                                 <TableCell />
-                                <TableCell sx={{ fontWeight: 'bold' }}>AVG.</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{totalStats.avgGain.toFixed(2)}%</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{totalStats.avgLoss.toFixed(2)}%</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{totalStats.winPercentage.toFixed(2)}%</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{totalStats.totalTrades}</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{totalStats.lgGain > 0 ? totalStats.lgGain.toFixed(2) + '%' : '-'}</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{totalStats.lgLoss > 0 ? totalStats.lgLoss.toFixed(2) + '%' : '-'}</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{Math.round(totalStats.avgDaysGain)}</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 'bold' }}>{Math.round(totalStats.avgDaysLoss)}</TableCell>
+                                <TableCell>AVG. / TOTAL</TableCell>
+                                <TableCell align="right">{totalStats.avgGain.toFixed(2)}%</TableCell>
+                                <TableCell align="right">{totalStats.avgLoss.toFixed(2)}%</TableCell>
+                                <TableCell align="right">{totalStats.winPercentage.toFixed(2)}%</TableCell>
+                                <TableCell align="right">{totalStats.totalTrades}</TableCell>
+                                <TableCell align="right">
+                                    {totalStats.totalPnl > 0 ? '+' : ''}₹{formatToIndianUnits(totalStats.totalPnl)}
+                                </TableCell>
+                                <TableCell align="right">
+                                    {totalStats.totalPfImpact > 0 ? '+' : ''}{totalStats.totalPfImpact.toFixed(2)}%
+                                </TableCell>
+                                <TableCell align="right">{totalStats.lgGain > 0 ? totalStats.lgGain.toFixed(2) + '%' : '-'}</TableCell>
+                                <TableCell align="right">{totalStats.lgLoss > 0 ? totalStats.lgLoss.toFixed(2) + '%' : '-'}</TableCell>
+                                <TableCell align="right">{Math.round(totalStats.avgDaysGain)}</TableCell>
+                                <TableCell align="right">{Math.round(totalStats.avgDaysLoss)}</TableCell>
                             </TableRow>
                         )}
                     </TableBody>

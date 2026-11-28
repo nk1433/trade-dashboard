@@ -802,271 +802,282 @@ const Scans = () => {
                 </Box>
 
                 {activeTab === 0 && (
-                <>
-                {/* Tier 2: Scan Filters Pills */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 3, width: '100%' }}>
-                    {renderFilterButton('all', 'All', baseFilteredScans.length)}
-                    {Object.entries(scanTypeCounts).map(([type, count]) => (
-                        renderFilterButton(type, getScanLabel(type), count)
-                    ))}
-                </Box>
+                    <>
+                        {/* Tier 2: Scan Filters Pills */}
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 3, width: '100%' }}>
+                            {renderFilterButton('all', 'All', baseFilteredScans.length)}
+                            {Object.entries(scanTypeCounts).map(([type, count]) => (
+                                renderFilterButton(type, getScanLabel(type), count)
+                            ))}
+                        </Box>
 
-                {/* Tier 3: Configurations and Secondary Actions */}
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, width: '100%', flexWrap: 'wrap', gap: 2, p: 2, bgcolor: 'var(--bg-primary)', borderRadius: 2, border: '1px solid var(--border-color)' }}>
-                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                        {/* Tier 3: Configurations and Secondary Actions */}
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, width: '100%', flexWrap: 'wrap', gap: 2, p: 2, bgcolor: 'var(--bg-primary)', borderRadius: 2, border: '1px solid var(--border-color)' }}>
+                            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
 
-                        {/* Transitions Dropdown with proper notched outline fix */}
-                        <FormControl size="small" sx={{ minWidth: 160, bgcolor: 'var(--bg-primary)' }}>
-                            <InputLabel id="transitions-select-label" sx={commonInputLabelSx}>Transitions</InputLabel>
-                            <Select
-                                labelId="transitions-select-label"
-                                value={scanType.startsWith('transition_') ? scanType : ''}
-                                label="Transitions"
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    if (val) {
-                                        setScanType(val);
-                                        if (viewType === 'transitions') setViewType('table');
-                                    } else {
-                                        setScanType('all');
-                                    }
-                                }}
-                                sx={commonSelectSx}
-                            >
-                                <MenuItem value="">None</MenuItem>
-                                {availableTransitions.map(t => (
-                                    <MenuItem key={t.id} value={t.id}>
-                                        {t.details} ({t.count})
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
+                                {/* Transitions Dropdown with proper notched outline fix */}
+                                <FormControl size="small" sx={{ minWidth: 160, bgcolor: 'var(--bg-primary)' }}>
+                                    <InputLabel id="transitions-select-label" sx={commonInputLabelSx}>Transitions</InputLabel>
+                                    <Select
+                                        labelId="transitions-select-label"
+                                        value={scanType.startsWith('transition_') ? scanType : ''}
+                                        label="Transitions"
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            if (val) {
+                                                setScanType(val);
+                                                if (viewType === 'transitions') setViewType('table');
+                                            } else {
+                                                setScanType('all');
+                                            }
+                                        }}
+                                        sx={commonSelectSx}
+                                    >
+                                        <MenuItem value="">None</MenuItem>
+                                        {availableTransitions.map(t => (
+                                            <MenuItem key={t.id} value={t.id}>
+                                                {t.details} ({t.count})
+                                            </MenuItem>
+                                        ))}
+                                    </Select>
+                                </FormControl>
 
-                        {/* View Dropdown with proper notched outline fix */}
-                        <FormControl size="small" sx={{ minWidth: 120, bgcolor: 'var(--bg-primary)' }}>
-                            <InputLabel id="view-select-label" sx={commonInputLabelSx}>View</InputLabel>
-                            <Select
-                                labelId="view-select-label"
-                                value={viewType}
-                                label="View"
-                                onChange={(e) => setViewType(e.target.value)}
-                                sx={commonSelectSx}
-                            >
-                                <MenuItem value="table">Table</MenuItem>
-                                <MenuItem value="chart">Chart</MenuItem>
-                                <MenuItem value="transitions">Transitions</MenuItem>
-                            </Select>
-                        </FormControl>
+                                {/* View Dropdown with proper notched outline fix */}
+                                <FormControl size="small" sx={{ minWidth: 120, bgcolor: 'var(--bg-primary)' }}>
+                                    <InputLabel id="view-select-label" sx={commonInputLabelSx}>View</InputLabel>
+                                    <Select
+                                        labelId="view-select-label"
+                                        value={viewType}
+                                        label="View"
+                                        onChange={(e) => setViewType(e.target.value)}
+                                        sx={commonSelectSx}
+                                    >
+                                        <MenuItem value="table">Table</MenuItem>
+                                        <MenuItem value="chart">Chart</MenuItem>
+                                        <MenuItem value="transitions">Transitions</MenuItem>
+                                    </Select>
+                                </FormControl>
 
-                        {viewType === 'chart' && (
-                            <FormControl size="small" sx={{ minWidth: 120, bgcolor: 'var(--bg-primary)' }}>
-                                <InputLabel id="timeframe-select-label" sx={commonInputLabelSx}>Timeframe</InputLabel>
-                                <Select
-                                    labelId="timeframe-select-label"
-                                    value={timeframe}
-                                    label="Timeframe"
-                                    onChange={(e) => setTimeframe(e.target.value)}
-                                    sx={commonSelectSx}
-                                >
-                                    <MenuItem value={5}>5 Mins</MenuItem>
-                                    <MenuItem value={15}>15 Mins</MenuItem>
-                                    <MenuItem value={30}>30 Mins</MenuItem>
-                                    <MenuItem value={60}>60 Mins</MenuItem>
-                                </Select>
-                            </FormControl>
-                        )}
+                                {viewType === 'chart' && (
+                                    <FormControl size="small" sx={{ minWidth: 120, bgcolor: 'var(--bg-primary)' }}>
+                                        <InputLabel id="timeframe-select-label" sx={commonInputLabelSx}>Timeframe</InputLabel>
+                                        <Select
+                                            labelId="timeframe-select-label"
+                                            value={timeframe}
+                                            label="Timeframe"
+                                            onChange={(e) => setTimeframe(e.target.value)}
+                                            sx={commonSelectSx}
+                                        >
+                                            <MenuItem value={5}>5 Mins</MenuItem>
+                                            <MenuItem value={15}>15 Mins</MenuItem>
+                                            <MenuItem value={30}>30 Mins</MenuItem>
+                                            <MenuItem value={60}>60 Mins</MenuItem>
+                                        </Select>
+                                    </FormControl>
+                                )}
 
-                        <TextField
-                            label="Date"
-                            type="date"
-                            value={selectedDate}
-                            onChange={(e) => setSelectedDate(e.target.value)}
-                            InputLabelProps={{ shrink: true }}
-                            inputProps={{ max: moment().format('YYYY-MM-DD') }}
-                            size="small"
-                            sx={{ width: 160, bgcolor: 'var(--bg-primary)', ...commonInputProps }}
-                        />
-                    </Box>
-
-                    <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                        <Button
-                            variant="outlined"
-                            onClick={handleOpenTimeFilter}
-                            sx={{ height: 40, borderColor: '#e4e4e7', color: '#27272a', '&:hover': { borderColor: '#52525b', bgcolor: '#f4f4f5' }, textTransform: 'none', borderRadius: 1.5 }}
-                        >
-                            {startTime || endTime ?
-                                `Time: ${startTime ? startTime.format('HH:mm') : 'Start'} - ${endTime ? endTime.format('HH:mm') : 'End'}`
-                                : 'Filter Time'
-                            }
-                        </Button>
-
-                        <Popover
-                            open={openTimeFilter}
-                            anchorEl={anchorEl}
-                            onClose={handleCloseTimeFilter}
-                            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-                        >
-                            <LocalizationProvider dateAdapter={AdapterDayjs}>
-                                <Box sx={{ display: 'flex', gap: 2, p: 2, bgcolor: 'var(--bg-primary)' }}>
-                                    <Box>
-                                        <Typography variant="subtitle2" sx={{ textAlign: 'center', mb: 1, fontWeight: 'bold' }}>From</Typography>
-                                        <StaticTimePicker
-                                            displayStaticWrapperAs="desktop"
-                                            value={startTime}
-                                            onChange={(newValue) => setStartTime(newValue)}
-                                            slotProps={{ actionBar: { actions: [] } }}
-                                        />
-                                    </Box>
-                                    <Box>
-                                        <Typography variant="subtitle2" sx={{ textAlign: 'center', mb: 1, fontWeight: 'bold' }}>To</Typography>
-                                        <StaticTimePicker
-                                            displayStaticWrapperAs="desktop"
-                                            value={endTime}
-                                            onChange={(newValue) => setEndTime(newValue)}
-                                            slotProps={{ actionBar: { actions: [] } }}
-                                        />
-                                    </Box>
-                                </Box>
-                                <Box sx={{ p: 2, pt: 0, display: 'flex', justifyContent: 'flex-end', gap: 2, bgcolor: 'var(--bg-primary)' }}>
-                                    <Button onClick={handleClearTimeFilter} color="inherit">Clear</Button>
-                                    <Button variant="contained" onClick={handleCloseTimeFilter} sx={{ bgcolor: '#27272a', color: 'white', '&:hover': { bgcolor: '#3f3f46' }, textTransform: 'none' }}>Apply</Button>
-                                </Box>
-                            </LocalizationProvider>
-                        </Popover>
-                    </Box>
-                </Box>
-
-                {/* Main Body */}
-                <Box sx={{ flex: 1, display: 'flex', gap: 2, minHeight: 0, width: '100%' }}>
-                    {/* Transitions Sidebar Summary */}
-                    {availableTransitions.length > 0 && (
-                        <Paper elevation={0} sx={{ width: 280, display: 'flex', flexDirection: 'column', bgcolor: 'var(--bg-primary)', borderRadius: 2, overflow: 'hidden', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', flexShrink: 0 }}>
-                            <Box sx={{ p: 1.5, borderBottom: '1px solid var(--border-color)', bgcolor: 'var(--bg-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'var(--text-secondary)' }}>TRANSITIONS TODAY</Typography>
-                                <Chip size="small" label={availableTransitions.reduce((sum, t) => sum + t.count, 0)} sx={{ height: 20, fontSize: '0.7rem', fontWeight: 600 }} />
+                                <TextField
+                                    label="Date"
+                                    type="date"
+                                    value={selectedDate}
+                                    onChange={(e) => setSelectedDate(e.target.value)}
+                                    InputLabelProps={{ shrink: true }}
+                                    inputProps={{ max: moment().format('YYYY-MM-DD') }}
+                                    size="small"
+                                    sx={{ width: 160, bgcolor: 'var(--bg-primary)', ...commonInputProps }}
+                                />
                             </Box>
-                            <Box sx={{ flex: 1, overflowY: 'auto' }}>
-                                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                                    {availableTransitions.map(t => {
-                                        const isActive = scanType === t.id;
-                                        return (
-                                            <Box
-                                                key={t.id}
-                                                onClick={() => {
-                                                    setScanType(isActive ? 'all' : t.id);
-                                                    if (viewType === 'transitions') setViewType('table');
-                                                }}
-                                                sx={{
-                                                    display: 'flex',
-                                                    justifyContent: 'space-between',
-                                                    alignItems: 'center',
-                                                    p: '12px 16px',
-                                                    cursor: 'pointer',
-                                                    borderBottom: '1px solid var(--border-color)',
-                                                    borderLeft: isActive ? '3px solid #52525b' : '3px solid transparent',
-                                                    bgcolor: isActive ? '#f4f4f5' : 'transparent',
-                                                    '&:hover': { bgcolor: isActive ? '#ececef' : '#fafafa' },
-                                                    transition: 'all 0.15s ease'
-                                                }}
-                                            >
-                                                <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: isActive ? 700 : 500, color: isActive ? '#18181b' : 'var(--text-primary)' }}>
-                                                    {t.details}
-                                                </Typography>
-                                                <Chip
-                                                    size="small"
-                                                    label={t.count}
-                                                    sx={{
-                                                        height: 20,
-                                                        fontSize: '0.75rem',
-                                                        fontWeight: 600,
-                                                        bgcolor: isActive ? '#3f3f46' : '#f4f4f5',
-                                                        color: isActive ? '#fff' : '#52525b'
-                                                    }}
+
+                            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                                <Button
+                                    variant="outlined"
+                                    onClick={handleOpenTimeFilter}
+                                    sx={{ height: 40, borderColor: '#e4e4e7', color: '#27272a', '&:hover': { borderColor: '#52525b', bgcolor: '#f4f4f5' }, textTransform: 'none', borderRadius: 1.5 }}
+                                >
+                                    {startTime || endTime ?
+                                        `Time: ${startTime ? startTime.format('HH:mm') : 'Start'} - ${endTime ? endTime.format('HH:mm') : 'End'}`
+                                        : 'Filter Time'
+                                    }
+                                </Button>
+
+                                <Popover
+                                    open={openTimeFilter}
+                                    anchorEl={anchorEl}
+                                    onClose={handleCloseTimeFilter}
+                                    anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                                >
+                                    <LocalizationProvider dateAdapter={AdapterDayjs}>
+                                        <Box sx={{ display: 'flex', gap: 2, p: 2, bgcolor: 'var(--bg-primary)' }}>
+                                            <Box>
+                                                <Typography variant="subtitle2" sx={{ textAlign: 'center', mb: 1, fontWeight: 'bold' }}>From</Typography>
+                                                <StaticTimePicker
+                                                    displayStaticWrapperAs="desktop"
+                                                    value={startTime}
+                                                    onChange={(newValue) => setStartTime(newValue)}
+                                                    slotProps={{ actionBar: { actions: [] } }}
                                                 />
                                             </Box>
-                                        );
-                                    })}
-                                </Box>
+                                            <Box>
+                                                <Typography variant="subtitle2" sx={{ textAlign: 'center', mb: 1, fontWeight: 'bold' }}>To</Typography>
+                                                <StaticTimePicker
+                                                    displayStaticWrapperAs="desktop"
+                                                    value={endTime}
+                                                    onChange={(newValue) => setEndTime(newValue)}
+                                                    slotProps={{ actionBar: { actions: [] } }}
+                                                />
+                                            </Box>
+                                        </Box>
+                                        <Box sx={{ p: 2, pt: 0, display: 'flex', justifyContent: 'flex-end', gap: 2, bgcolor: 'var(--bg-primary)' }}>
+                                            <Button onClick={handleClearTimeFilter} color="inherit">Clear</Button>
+                                            <Button variant="contained" onClick={handleCloseTimeFilter} sx={{ bgcolor: '#27272a', color: 'white', '&:hover': { bgcolor: '#3f3f46' }, textTransform: 'none' }}>Apply</Button>
+                                        </Box>
+                                    </LocalizationProvider>
+                                </Popover>
                             </Box>
-                        </Paper>
-                    )}
+                        </Box>
 
-                    {/* Content Area */}
-                    <Paper elevation={0} sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, bgcolor: 'var(--bg-primary)', borderRadius: 2, overflow: 'hidden', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-                        {viewType === 'table' ? (
-                            <DataGrid
-                                rows={displayedScans}
-                                columns={columns}
-                                loading={loading}
-                                rowHeight={56}
-                                pageSizeOptions={[10, 25, 50, 100]}
-                                initialState={{
-                                    pagination: { paginationModel: { pageSize: 25 } },
-                                }}
-                                density="standard"
-                                sx={{
-                                    flex: 1,
-                                    border: 'none',
-                                    fontSize: '0.85rem',
-                                    '& .MuiDataGrid-cell': {
-                                        borderColor: 'var(--border-color)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                    },
-                                    '& .MuiDataGrid-columnHeaders': {
-                                        backgroundColor: 'var(--bg-secondary)',
-                                        borderBottom: '1px solid var(--border-color)',
-                                        fontWeight: 600,
-                                        textTransform: 'uppercase',
-                                        fontSize: '0.75rem',
-                                        letterSpacing: '0.05em',
-                                        color: 'var(--text-secondary)'
-                                    },
-                                    '& .MuiDataGrid-row:hover': {
-                                        backgroundColor: '#fafafa',
-                                    }
-                                }}
-                            />
-                        ) : viewType === 'chart' ? (
-                            <ScansTVChart scans={displayedScans} timeframe={timeframe} />
-                        ) : (
-                            <DataGrid
-                                rows={transitionRows}
-                                columns={transitionColumns}
-                                loading={loading}
-                                pageSizeOptions={[10, 25, 50]}
-                                initialState={{
-                                    pagination: { paginationModel: { pageSize: 25 } },
-                                }}
-                                getRowHeight={() => 'auto'}
-                                sx={{
-                                    flex: 1,
-                                    border: 'none',
-                                    fontSize: '0.85rem',
-                                    '& .MuiDataGrid-cell': {
-                                        borderColor: 'var(--border-color)',
-                                        py: 1,
-                                    },
-                                    '& .MuiDataGrid-columnHeaders': {
-                                        backgroundColor: 'var(--bg-secondary)',
-                                        borderBottom: '1px solid var(--border-color)',
-                                        fontWeight: 600,
-                                        textTransform: 'uppercase',
-                                        fontSize: '0.75rem',
-                                        letterSpacing: '0.05em',
-                                        color: 'var(--text-secondary)'
-                                    }
-                                }}
-                            />
-                        )}
-                    </Paper>
-                </Box>
-            </>
+                        {/* Main Body */}
+                        <Box sx={{ flex: 1, display: 'flex', gap: 2, minHeight: 0, width: '100%' }}>
+                            {/* Transitions Sidebar Summary */}
+                            {availableTransitions.length > 0 && (
+                                <Paper elevation={0} sx={{ width: 280, display: 'flex', flexDirection: 'column', bgcolor: 'var(--bg-primary)', borderRadius: 2, overflow: 'hidden', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', flexShrink: 0 }}>
+                                    <Box sx={{ p: 1.5, borderBottom: '1px solid var(--border-color)', bgcolor: 'var(--bg-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'var(--text-secondary)' }}>TRANSITIONS TODAY</Typography>
+                                        <Chip size="small" label={availableTransitions.reduce((sum, t) => sum + t.count, 0)} sx={{ height: 20, fontSize: '0.7rem', fontWeight: 600 }} />
+                                    </Box>
+                                    <Box sx={{ flex: 1, overflowY: 'auto' }}>
+                                        <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                                            {availableTransitions.map(t => {
+                                                const isActive = scanType === t.id;
+                                                return (
+                                                    <Box
+                                                        key={t.id}
+                                                        onClick={() => {
+                                                            setScanType(isActive ? 'all' : t.id);
+                                                            if (viewType === 'transitions') setViewType('table');
+                                                        }}
+                                                        sx={{
+                                                            display: 'flex',
+                                                            justifyContent: 'space-between',
+                                                            alignItems: 'center',
+                                                            p: '12px 16px',
+                                                            cursor: 'pointer',
+                                                            borderBottom: '1px solid var(--border-color)',
+                                                            borderLeft: isActive ? '3px solid #52525b' : '3px solid transparent',
+                                                            bgcolor: isActive ? '#f4f4f5' : 'transparent',
+                                                            '&:hover': { bgcolor: isActive ? '#ececef' : '#fafafa' },
+                                                            transition: 'all 0.15s ease'
+                                                        }}
+                                                    >
+                                                        <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: isActive ? 700 : 500, color: isActive ? '#18181b' : 'var(--text-primary)' }}>
+                                                            {t.details}
+                                                        </Typography>
+                                                        <Chip
+                                                            size="small"
+                                                            label={t.count}
+                                                            sx={{
+                                                                height: 20,
+                                                                fontSize: '0.75rem',
+                                                                fontWeight: 600,
+                                                                bgcolor: isActive ? '#3f3f46' : '#f4f4f5',
+                                                                color: isActive ? '#fff' : '#52525b'
+                                                            }}
+                                                        />
+                                                    </Box>
+                                                );
+                                            })}
+                                        </Box>
+                                    </Box>
+                                </Paper>
+                            )}
+
+                            {/* Content Area */}
+                            <Paper elevation={0} sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, bgcolor: 'var(--bg-primary)', borderRadius: 2, overflow: 'hidden', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+                                {viewType === 'table' ? (
+                                    <DataGrid
+                                        rows={displayedScans}
+                                        columns={columns}
+                                        loading={loading}
+                                        rowHeight={56}
+                                        pageSizeOptions={[10, 25, 50, 100]}
+                                        initialState={{
+                                            pagination: { paginationModel: { pageSize: 25 } },
+                                        }}
+                                        density="standard"
+                                        sx={{
+                                            flex: 1,
+                                            border: 'none',
+                                            fontSize: '0.85rem',
+                                            '& .MuiDataGrid-cell': {
+                                                borderColor: 'var(--border-color)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                            },
+                                            '& .MuiDataGrid-columnHeaders': {
+                                                backgroundColor: 'var(--bg-secondary)',
+                                                borderBottom: '1px solid var(--border-color)',
+                                                fontWeight: 600,
+                                                textTransform: 'uppercase',
+                                                fontSize: '0.75rem',
+                                                letterSpacing: '0.05em',
+                                                color: 'var(--text-secondary)'
+                                            },
+                                            '& .MuiDataGrid-row:hover': {
+                                                backgroundColor: '#fafafa',
+                                            }
+                                        }}
+                                    />
+                                ) : viewType === 'chart' ? (
+                                    <ScansTVChart scans={displayedScans} timeframe={timeframe} />
+                                ) : (
+                                    <DataGrid
+                                        rows={transitionRows}
+                                        columns={transitionColumns}
+                                        loading={loading}
+                                        pageSizeOptions={[10, 25, 50]}
+                                        initialState={{
+                                            pagination: { paginationModel: { pageSize: 25 } },
+                                        }}
+                                        getRowHeight={() => 'auto'}
+                                        sx={{
+                                            flex: 1,
+                                            border: 'none',
+                                            fontSize: '0.85rem',
+                                            '& .MuiDataGrid-cell': {
+                                                borderColor: 'var(--border-color)',
+                                                py: 1,
+                                            },
+                                            '& .MuiDataGrid-columnHeaders': {
+                                                backgroundColor: 'var(--bg-secondary)',
+                                                borderBottom: '1px solid var(--border-color)',
+                                                fontWeight: 600,
+                                                textTransform: 'uppercase',
+                                                fontSize: '0.75rem',
+                                                letterSpacing: '0.05em',
+                                                color: 'var(--text-secondary)'
+                                            }
+                                        }}
+                                    />
+                                )}
+                            </Paper>
+                        </Box>
+                    </>
                 )}
-            {activeTab === 1 && <PerformanceDashboard selectedDate={selectedDate} />}
-        </Box>
+                {activeTab === 1 && (
+                    <PerformanceDashboard
+                        selectedDate={selectedDate}
+                        addSymbolsToWatchlist={addSymbolsToWatchlist}
+                        createCustomList={createCustomList}
+                        customLists={customLists}
+                        onNotify={(msg) => {
+                            setSnackbarMessage(msg);
+                            setSnackbarOpen(true);
+                        }}
+                    />
+                )}
+            </Box>
 
-            {/* Add to Watchlist Dialog */ }
+            {/* Add to Watchlist Dialog */}
             <Dialog open={wlDialogOpen} onClose={() => setWlDialogOpen(false)} fullWidth maxWidth="xs">
                 <DialogTitle sx={{ fontWeight: 700 }}>Add Symbols to Watchlist</DialogTitle>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 1.5 }}>
