@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { BACKEND_URL } from '../utils/config';
 import { commonInputProps } from '../utils/themeStyles';
+import SandboxTokenCard from './molicules/SandboxTokenCard';
 
 const UpstoxSettings = () => {
     const [configs, setConfigs] = useState([]);
@@ -130,6 +131,9 @@ const UpstoxSettings = () => {
                     </Button>
                 </Box>
             </Paper>
+            <Box sx={{ width: '100%', mt: 2 }}>
+                <SandboxTokenCard />
+            </Box>
         </Container>
     );
 };

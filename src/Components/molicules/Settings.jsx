@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Tabs, Tab, Box, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
 import PortfolioForm from './PortfolioForm';
 import AllocationIntentForm from './AllocationForm';
+import SandboxTokenCard from './SandboxTokenCard';
 import { setTradingMode } from '../../Store/settings';
 
 const Settings = () => {
@@ -54,6 +55,7 @@ const Settings = () => {
                 >
                     <Tab label="Configs" />
                     <Tab label="Calculator" />
+                    <Tab label="Sandbox Token" />
                 </Tabs>
             </Box>
             <div role="tabpanel" hidden={value !== 0}>
@@ -61,6 +63,9 @@ const Settings = () => {
             </div>
             <div role="tabpanel" hidden={value !== 1}>
                 {value === 1 && <AllocationIntentForm />}
+            </div>
+            <div role="tabpanel" hidden={value !== 2}>
+                {value === 2 && <SandboxTokenCard />}
             </div>
         </Box>
     );
