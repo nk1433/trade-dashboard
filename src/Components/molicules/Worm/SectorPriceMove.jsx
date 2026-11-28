@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import {
     Box,
@@ -11,6 +11,7 @@ import {
     TableHead,
     TableRow,
     Chip,
+    Button,
 } from '@mui/material';
 
 // Icons
@@ -65,8 +66,15 @@ const getSectorIcon = (sectorName) => {
     return <BusinessIcon sx={{ color: '#757575', fontSize: '1.2rem' }} />;
 };
 
+const MIN_STOCK_FILTERS = [
+    { label: 'All', value: 1 },
+    { label: '5+ Stocks', value: 5 },
+    { label: '10+ Stocks', value: 10 },
+];
+
 export default function SectorPriceMove() {
     const [selectedSector, setSelectedSector] = useState(null);
+    const [minStocks, setMinStocks] = useState(10);
     const [flaggedStocks, setFlaggedStocks] = useState({});
 
     const { orderMetrics } = useSelector((state) => state.orders);
@@ -153,8 +161,10 @@ export default function SectorPriceMove() {
             };
         });
 
-        return arrayData.filter(s => s.stockCount > 0).sort((a, b) => b.avgPriceChange - a.avgPriceChange);
-    }, [orderMetrics]);
+        return arrayData
+            .filter(s => s.stockCount >= minStocks)
+            .sort((a, b) => b.avgPriceChange - a.avgPriceChange);
+    }, [orderMetrics, minStocks]);
 
     // Select first sector initially
     useEffect(() => {
@@ -174,9 +184,34 @@ export default function SectorPriceMove() {
 
     return (
         <Box sx={{ px: { xs: 1, md: 4 }, pb: 4, pt: 2, maxWidth: 1200, mx: 'auto' }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: '#374151', mb: 3 }}>
-                Sectors trending today
-            </Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 3 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700, color: '#374151' }}>
+                    Sectors trending today
+                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <Typography variant="caption" sx={{ color: '#6b7280', fontWeight: 600, mr: 0.5 }}>
+                        Min Scripts:
+                    </Typography>
+                    {MIN_STOCK_FILTERS.map((opt) => {
+                        const active = minStocks === opt.value;
+                        return (
+                            <Chip
+                                key={opt.value}
+                                label={opt.label}
+                                size="small"
+                                onClick={() => setMinStocks(opt.value)}
+                                sx={{
+                                    fontWeight: 600,
+                                    fontSize: '0.72rem',
+                                    bgcolor: active ? '#111827' : '#f3f4f6',
+                                    color: active ? '#fff' : '#4b5563',
+                                    '&:hover': { bgcolor: active ? '#1f2937' : '#e5e7eb' },
+                                }}
+                            />
+                        );
+                    })}
+                </Box>
+            </Box>
 
             <Box sx={{ display: 'flex', gap: 3, height: 650, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
                 {/* Left Sidebar - Sectors */}
@@ -197,14 +232,26 @@ export default function SectorPriceMove() {
                     <Box sx={{ flex: 1, overflowY: 'auto' }}>
                         {sectorData.length === 0 ? (
                             <Box sx={{ p: 4, textAlign: 'center' }}>
-                                <Typography variant="body2" color="text.secondary">
-                                    Waiting for live market data to compute sector moves...
+                                <Typography variant="body2" color="text.secondary" sx={{ mb: minStocks > 1 ? 1.5 : 0 }}>
+                                    {minStocks > 1
+                                        ? `No sectors with at least ${minStocks} active stocks yet.`
+                                        : 'Waiting for live market data to compute sector moves...'}
                                 </Typography>
+                                {minStocks > 1 && (
+                                    <Button
+                                        size="small"
+                                        variant="outlined"
+                                        onClick={() => setMinStocks(1)}
+                                        sx={{ textTransform: 'none' }}
+                                    >
+                                        Show all sectors
+                                    </Button>
+                                )}
                             </Box>
                         ) : (
                             <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                                 {sectorData.map((row) => {
-                                    const { sector, avgPriceChange, advancers, decliners } = row;
+                                    const { sector, avgPriceChange, advancers, decliners, stockCount } = row;
                                     const isSelected = selectedSector === sector;
                                     const isPositive = avgPriceChange >= 0;
                                     const total = advancers + decliners;
@@ -241,9 +288,14 @@ export default function SectorPriceMove() {
                                                     {getSectorIcon(sector)}
                                                 </Box>
                                                 <Box sx={{ flex: 1 }}>
-                                                    <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: isSelected ? 700 : 600, color: isSelected ? '#111827' : '#374151' }}>
-                                                        {sector}
-                                                    </Typography>
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                                                        <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: isSelected ? 700 : 600, color: isSelected ? '#111827' : '#374151' }}>
+                                                            {sector}
+                                                        </Typography>
+                                                        <Typography variant="caption" sx={{ color: '#9ca3af', fontSize: '0.68rem', fontWeight: 500 }}>
+                                                            ({stockCount})
+                                                        </Typography>
+                                                    </Box>
                                                     <Box sx={{ width: '100%', mt: 0.5 }}>
                                                         <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.25 }}>
                                                             <Typography variant="caption" sx={{ color: '#10b981', fontWeight: 700, fontSize: '0.65rem' }}>{advancers}</Typography>
