@@ -395,7 +395,7 @@ const Scans = () => {
                 };
 
                 return (
-                    <Box onClick={(e) => e.stopPropagation()}>
+                    <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
                         <FlagMenu
                             currentFlags={currentFlags}
                             onFlagChange={handleFlagChange}
@@ -408,27 +408,28 @@ const Scans = () => {
             field: 'tradingSymbol',
             headerName: 'Symbol',
             flex: 1,
-            minWidth: 220,
+            minWidth: 170,
             renderCell: (params) => {
                 const turnData = transitionData[params.value];
                 return (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, height: '100%' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', minWidth: 0 }}>
+                        <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: '#18181b', lineHeight: 1.25 }}>
                             {params.value}
                         </Typography>
                         {turnData && (
-                            <Chip
-                                size="small"
-                                label={turnData.details}
+                            <Typography
+                                variant="caption"
+                                noWrap
+                                title={turnData.details}
                                 sx={{
-                                    height: 20,
-                                    fontSize: '0.65rem',
-                                    fontWeight: 600,
-                                    bgcolor: turnData.direction === 'bullish' ? '#f4f4f5' : '#fff',
-                                    color: turnData.direction === 'bullish' ? '#18181b' : '#71717a',
-                                    border: `1px solid ${turnData.direction === 'bullish' ? '#d4d4d8' : '#e4e4e7'}`
+                                    fontSize: '0.67rem',
+                                    lineHeight: 1.2,
+                                    fontWeight: 500,
+                                    color: '#71717a',
                                 }}
-                            />
+                            >
+                                {turnData.details}
+                            </Typography>
                         )}
                     </Box>
                 );
@@ -437,19 +438,19 @@ const Scans = () => {
         {
             field: 'sector',
             headerName: 'Sector/Industry',
-            flex: 1.2,
-            minWidth: 150,
+            flex: 1.1,
+            minWidth: 155,
             renderCell: (params) => {
                 const symbol = params.row.tradingSymbol;
                 const scriptInfo = universe.find(s => s.tradingsymbol === symbol);
                 const sector = scriptInfo?.sector || '-';
                 const industry = scriptInfo?.industry || '-';
                 return (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.75rem', lineHeight: 1.2 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', minWidth: 0 }}>
+                        <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.75rem', lineHeight: 1.25, color: '#27272a' }}>
                             {sector}
                         </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <Typography variant="caption" noWrap color="text.secondary" sx={{ fontSize: '0.66rem', lineHeight: 1.25 }}>
                             {industry}
                         </Typography>
                     </Box>
@@ -459,8 +460,7 @@ const Scans = () => {
         {
             field: 'scanType',
             headerName: 'Scan Type',
-            flex: 1,
-            minWidth: 120,
+            width: 105,
             renderCell: (params) => {
                 const scanBadges = {
                     dollarBO: { icon: <ArrowUpward fontSize="small" />, label: '$', up: true },
@@ -480,7 +480,7 @@ const Scans = () => {
                 const badge = scanBadges[params.value];
                 if (!badge) return params.value;
                 return (
-                    <Box sx={{ color: badge.up ? '#18181b' : '#71717a', display: 'flex', alignItems: 'center', fontWeight: badge.up ? 700 : 500, gap: 0.5 }}>
+                    <Box sx={{ color: badge.up ? '#18181b' : '#71717a', display: 'flex', alignItems: 'center', height: '100%', fontWeight: badge.up ? 700 : 500, gap: 0.5 }}>
                         {badge.icon} {badge.label}
                     </Box>
                 );
@@ -489,8 +489,7 @@ const Scans = () => {
         {
             field: 'currentPrice',
             headerName: 'Price',
-            flex: 1,
-            minWidth: 100,
+            width: 95,
             renderCell: (params) => {
                 const ed = params.row?.extraData;
                 const val = ed?.currentPrice || ed?.close || ed?.currentClose || ed?.newHigh;
@@ -501,30 +500,33 @@ const Scans = () => {
         {
             field: 'pctChange',
             headerName: '% Change',
-            flex: 1,
-            minWidth: 100,
+            width: 95,
             renderCell: (params) => {
                 const val = params.row?.extraData?.pctChange;
                 if (val === undefined || val === null) return '-';
                 const isPositive = val >= 0;
                 return (
-                    <Box
-                        component="span"
-                        sx={{
-                            display: 'inline-block',
-                            px: 1,
-                            py: 0.2,
-                            borderRadius: 1,
-                            bgcolor: isPositive ? '#f4f4f5' : '#fff',
-                            color: isPositive ? '#18181b' : '#71717a',
-                            border: '1px solid',
-                            borderColor: isPositive ? '#d4d4d8' : '#e4e4e7',
-                            fontWeight: isPositive ? 700 : 500,
-                            fontSize: '0.78rem',
-                            fontVariantNumeric: 'tabular-nums',
-                        }}
-                    >
-                        {isPositive ? '+' : ''}{Number(val).toFixed(2)}%
+                    <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+                        <Box
+                            component="span"
+                            sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                px: 1,
+                                py: 0.35,
+                                lineHeight: 1.2,
+                                borderRadius: 1,
+                                bgcolor: isPositive ? '#f4f4f5' : '#fff',
+                                color: isPositive ? '#18181b' : '#71717a',
+                                border: '1px solid',
+                                borderColor: isPositive ? '#d4d4d8' : '#e4e4e7',
+                                fontWeight: isPositive ? 700 : 500,
+                                fontSize: '0.76rem',
+                                fontVariantNumeric: 'tabular-nums',
+                            }}
+                        >
+                            {isPositive ? '+' : ''}{Number(val).toFixed(2)}%
+                        </Box>
                     </Box>
                 );
             }
@@ -532,15 +534,13 @@ const Scans = () => {
         {
             field: 'date',
             headerName: 'Date',
-            flex: 1,
-            minWidth: 100,
+            width: 100,
             valueFormatter: (params) => params?.value || params
         },
         {
             field: 'createdAt',
             headerName: 'Time',
-            flex: 1,
-            minWidth: 100,
+            width: 90,
             valueFormatter: (value) => {
                 const actualValue = value?.value !== undefined ? value.value : value;
                 if (!actualValue) return '';
@@ -715,7 +715,7 @@ const Scans = () => {
 
     return (
         <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: { xs: 2, md: 3 }, alignItems: 'center', bgcolor: 'var(--bg-secondary)' }}>
-            <Box sx={{ width: '100%', maxWidth: 1200, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+            <Box sx={{ width: '100%', maxWidth: 1360, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
 
                 {/* Tier 1: Title and Actions */}
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, width: '100%', flexWrap: 'wrap', gap: 2 }}>
@@ -998,6 +998,7 @@ const Scans = () => {
                                 rows={displayedScans}
                                 columns={columns}
                                 loading={loading}
+                                rowHeight={56}
                                 pageSizeOptions={[10, 25, 50, 100]}
                                 initialState={{
                                     pagination: { paginationModel: { pageSize: 25 } },
@@ -1009,7 +1010,8 @@ const Scans = () => {
                                     fontSize: '0.85rem',
                                     '& .MuiDataGrid-cell': {
                                         borderColor: 'var(--border-color)',
-                                        py: 1,
+                                        display: 'flex',
+                                        alignItems: 'center',
                                     },
                                     '& .MuiDataGrid-columnHeaders': {
                                         backgroundColor: 'var(--bg-secondary)',
@@ -1021,7 +1023,7 @@ const Scans = () => {
                                         color: 'var(--text-secondary)'
                                     },
                                     '& .MuiDataGrid-row:hover': {
-                                        backgroundColor: 'rgba(0,0,0,0.02)',
+                                        backgroundColor: '#fafafa',
                                     }
                                 }}
                             />
