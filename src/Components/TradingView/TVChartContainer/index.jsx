@@ -14,6 +14,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import WatchList from "../../Watchlist/Table";
 import OrderPanel from '../../Watchlist/OrderPanel';
 import FlagMenu from '../../Watchlist/FlagMenu';
+import SectorIndustryFilter from '../../Watchlist/SectorIndustryFilter';
 import { useTVChartContainer } from './useTVChartContainer';
 import { styles } from './styles';
 import { ArrowUpward, ArrowDownward } from '@mui/icons-material';
@@ -50,7 +51,14 @@ const TVChartContainer = () => {
         LIST_METADATA,
         SCAN_KEYS,
         FLAG_KEYS,
-        newsItems
+        newsItems,
+        selectedSector,
+        selectedIndustry,
+        sectorOptions,
+        industryOptions,
+        handleSectorChange,
+        handleIndustryChange,
+        clearSectorIndustryFilters
     } = useTVChartContainer();
 
     const tradingMode = useSelector((state) => state.settings?.tradingMode || 'PAPER');
@@ -439,6 +447,20 @@ const TVChartContainer = () => {
 
                     {/* Watchlist Table */}
                     <Box sx={styles.watchlistTableWrapper}>
+                        {selectedIndex === 'all' && (
+                            <SectorIndustryFilter
+                                sectors={sectorOptions}
+                                industries={industryOptions}
+                                selectedSector={selectedSector}
+                                selectedIndustry={selectedIndustry}
+                                onSectorChange={handleSectorChange}
+                                onIndustryChange={handleIndustryChange}
+                                onClear={clearSectorIndustryFilters}
+                                filteredCount={Object.keys(scriptsToShow || {}).length}
+                                totalCount={counts.all || 0}
+                                compact={true}
+                            />
+                        )}
                         <WatchList
                             scripts={scriptsToShow}
                             type={selectedIndex === 'holdings' ? 'holdings' : 'dashboard'}

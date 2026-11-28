@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import WatchlistFilterForm from '../molicules/WatchlistFilterForm';
 import { useWatchlistFilter } from '../../hooks/useWatchlistFilter';
 import WatchList from './Table';
+import SectorIndustryFilter from './SectorIndustryFilter';
 
 const Dashboard = () => {
   const {
@@ -10,6 +11,13 @@ const Dashboard = () => {
     handleSelectionChange,
     scriptsToShow,
     counts,
+    selectedSector,
+    selectedIndustry,
+    sectorOptions,
+    industryOptions,
+    handleSectorChange,
+    handleIndustryChange,
+    clearSectorIndustryFilters,
   } = useWatchlistFilter();
 
   return (
@@ -28,6 +36,19 @@ const Dashboard = () => {
         handleSelectionChange={handleSelectionChange}
         counts={counts}
       />
+      {selectedIndex === 'all' && (
+        <SectorIndustryFilter
+          sectors={sectorOptions}
+          industries={industryOptions}
+          selectedSector={selectedSector}
+          selectedIndustry={selectedIndustry}
+          onSectorChange={handleSectorChange}
+          onIndustryChange={handleIndustryChange}
+          onClear={clearSectorIndustryFilters}
+          filteredCount={Object.keys(scriptsToShow || {}).length}
+          totalCount={counts.all || 0}
+        />
+      )}
       <WatchList
         scripts={scriptsToShow}
         type={selectedIndex === 'holdings' ? 'holdings' : 'dashboard'}

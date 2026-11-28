@@ -8,6 +8,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
 import { updatePaperHoldingsLTP, executePaperOrder, updatePaperHoldingAsync } from '../../Store/paperTradeSlice';
 import { formatToIndianUnits } from '../../utils';
+import universe from '../../index/universe.json';
 import OrderPanel from './OrderPanel';
 import TradingViewFinancialsWidget from '../molicules/TradingViewFinancialsWidget';
 import FlagMenu from './FlagMenu';
@@ -409,7 +410,9 @@ const WatchList = ({
           const val = params.value;
           return <span>{val > 0 ? val.toFixed(2) : '-'}</span>;
         }
-      }
+      },
+      { field: "sector", headerName: "Sector", width: 160 },
+      { field: "industry", headerName: "Industry", width: 180 },
     ],
     // Holdings columns
     holdings: [
@@ -624,10 +627,25 @@ const WatchList = ({
       .filter(Boolean);
   }
 
-  const rows = Object.values(scripts).map(metric => ({
-    id: metric.instrumentKey || metric.symbol,
-    ...metric,
-  }));
+  const { universeByKey, universeBySymbol } = useMemo(() => {
+    const byKey = {};
+    const bySymbol = {};
+    universe.forEach((script) => {
+      if (script.instrument_key) byKey[script.instrument_key] = script;
+      if (script.tradingsymbol) bySymbol[script.tradingsymbol] = script;
+    });
+    return { universeByKey: byKey, universeBySymbol: bySymbol };
+  }, []);
+
+  const rows = useMemo(() => Object.values(scripts).map(metric => {
+    const meta = universeByKey[metric.instrumentKey] || universeBySymbol[metric.symbol];
+    return {
+      id: metric.instrumentKey || metric.symbol,
+      ...metric,
+      sector: metric.sector || meta?.sector || '-',
+      industry: metric.industry || meta?.industry || '-',
+    };
+  }), [scripts, universeByKey, universeBySymbol]);
 
   // Handle column visibility
   // Force 'flag' to be visible if it exists in columns.

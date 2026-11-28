@@ -52,6 +52,8 @@ const AVAILABLE_COLUMNS = [
     { id: 'lossInMoney', label: 'Loss in Money', minWidth: 60 },
     { id: 'avgValueVolume21d', label: 'Avg Value Vol (21D)', minWidth: 80 },
     { id: 'tradedValue', label: 'Move Value (Cr)', minWidth: 80 },
+    { id: 'sector', label: 'Sector', minWidth: 120 },
+    { id: 'industry', label: 'Industry', minWidth: 140 },
 ];
 
 export const useTVChartContainer = () => {
@@ -67,7 +69,14 @@ export const useTVChartContainer = () => {
         clearFlaggedList,
         customLists,
         createCustomList,
-        deleteCustomList
+        deleteCustomList,
+        selectedSector,
+        selectedIndustry,
+        sectorOptions,
+        industryOptions,
+        handleSectorChange,
+        handleIndustryChange,
+        clearSectorIndustryFilters
     } = useWatchlistFilter();
 
     const [selectedSymbol, setSelectedSymbol] = useState(null);
@@ -549,6 +558,13 @@ export const useTVChartContainer = () => {
         LIST_METADATA, // Exposed for UI
         SCAN_KEYS,     // Exposed for UI
         FLAG_KEYS,     // Exposed for UI
-        newsItems
+        newsItems,
+        selectedSector,
+        selectedIndustry,
+        sectorOptions,
+        industryOptions,
+        handleSectorChange,
+        handleIndustryChange,
+        clearSectorIndustryFilters
     };
 };

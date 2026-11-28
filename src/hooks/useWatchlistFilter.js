@@ -60,6 +60,8 @@ export const useWatchlistFilter = () => {
 
   const [otherSettings, setOtherSettings] = useState({});
   const [selectedIndex, setSelectedIndex] = useState('all');
+  const [selectedSector, setSelectedSector] = useState('');
+  const [selectedIndustry, setSelectedIndustry] = useState('');
 
   const lastSyncedRef = useRef(JSON.stringify({
     ...otherSettings,
@@ -117,11 +119,50 @@ export const useWatchlistFilter = () => {
   }, []);
 
   // Optimize universe lookup
-  const universeMap = useMemo(() => {
-    return universe.reduce((acc, script) => {
-      acc[script.tradingsymbol] = script;
-      return acc;
-    }, {});
+  const { universeMap, universeByKey, sectorOptions } = useMemo(() => {
+    const bySymbol = {};
+    const byKey = {};
+    const sectors = new Set();
+    universe.forEach((script) => {
+      if (script.tradingsymbol) bySymbol[script.tradingsymbol] = script;
+      if (script.instrument_key) byKey[script.instrument_key] = script;
+      if (script.sector) sectors.add(script.sector);
+    });
+    return {
+      universeMap: bySymbol,
+      universeByKey: byKey,
+      sectorOptions: Array.from(sectors).sort((a, b) => a.localeCompare(b)),
+    };
+  }, []);
+
+  const industryOptions = useMemo(() => {
+    const industries = new Set();
+    universe.forEach((script) => {
+      if (!selectedSector || script.sector === selectedSector) {
+        if (script.industry) industries.add(script.industry);
+      }
+    });
+    return Array.from(industries).sort((a, b) => a.localeCompare(b));
+  }, [selectedSector]);
+
+  const handleSectorChange = useCallback((sector) => {
+    const nextSector = sector || '';
+    setSelectedSector(nextSector);
+    if (nextSector && selectedIndustry) {
+      const stillValid = universe.some(
+        (s) => s.sector === nextSector && s.industry === selectedIndustry
+      );
+      if (!stillValid) setSelectedIndustry('');
+    }
+  }, [selectedIndustry]);
+
+  const handleIndustryChange = useCallback((industry) => {
+    setSelectedIndustry(industry || '');
+  }, []);
+
+  const clearSectorIndustryFilters = useCallback(() => {
+    setSelectedSector('');
+    setSelectedIndustry('');
   }, []);
 
   // 2. Persist to LocalStorage whenever flaggedStocks or customLists changes
@@ -375,7 +416,20 @@ export const useWatchlistFilter = () => {
       case 'greenList': return getFlaggedList('green');
       case 'orangeList': return getFlaggedList('orange');
       case 'purpleList': return getFlaggedList('purple');
-      case 'all': return orderMetrics || {};
+      case 'all': {
+        const allScripts = orderMetrics || {};
+        if (!selectedSector && !selectedIndustry) return allScripts;
+        const filtered = {};
+        Object.entries(allScripts).forEach(([ik, item]) => {
+          const meta = universeByKey[ik] || universeMap[item?.symbol];
+          const sector = item?.sector || meta?.sector || '';
+          const industry = item?.industry || meta?.industry || '';
+          if (selectedSector && sector !== selectedSector) return;
+          if (selectedIndustry && industry !== selectedIndustry) return;
+          filtered[ik] = { ...item, sector, industry };
+        });
+        return filtered;
+      }
       default:
         if (customLists.includes(selectedIndex)) {
           return getFlaggedList(selectedIndex);
@@ -383,7 +437,7 @@ export const useWatchlistFilter = () => {
         return orderMetrics || {};
     }
   }, [
-    selectedIndex, customLists,
+    selectedIndex, customLists, selectedSector, selectedIndustry, universeByKey, universeMap,
     bullishBurst, bearishBurst, bullishSLTB, bearishSLTB, bullishAnts, dollar, bearishDollar, newHighs, bullishReversal,
     holdingsMap, orderMetrics, getFlaggedList, getLiveList
   ]);
@@ -444,5 +498,12 @@ export const useWatchlistFilter = () => {
     toggleFlag,
     clearFlaggedList,
     addSymbolsToWatchlist,
+    selectedSector,
+    selectedIndustry,
+    sectorOptions,
+    industryOptions,
+    handleSectorChange,
+    handleIndustryChange,
+    clearSectorIndustryFilters,
   };
 };
