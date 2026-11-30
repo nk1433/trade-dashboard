@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, Typography, Paper, Chip, Button, Select, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Collapse, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Snackbar, Alert, Drawer, Tabs, Tab } from '@mui/material';
+import { Box, Typography, Paper, Chip, Button, Select, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Collapse, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Snackbar, Alert, Drawer, Tabs, Tab, Divider } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import CloseIcon from '@mui/icons-material/Close';
@@ -119,6 +119,7 @@ const PaperHoldings = () => {
     const [buyQty, setBuyQty] = useState(1);
     const [buyPrice, setBuyPrice] = useState('');
     const [buyOrderType, setBuyOrderType] = useState('MARKET'); // MARKET / LIMIT
+    const [buySlPrice, setBuySlPrice] = useState('');
 
     // Tab 2: Sell inputs
     const [sellQty, setSellQty] = useState(1);
@@ -132,6 +133,7 @@ const PaperHoldings = () => {
         setBuyQty(1);
         setBuyPrice(row.ltp || '');
         setBuyOrderType('MARKET');
+        setBuySlPrice(row.sl ? Number(row.sl).toFixed(2) : '');
 
         setSellQty(row.quantity || 1);
         setSellPrice(row.ltp || '');
@@ -159,47 +161,6 @@ const PaperHoldings = () => {
                 handleCloseManage();
             } else {
                 setSnackbarMessage(`Failed to update Stop Loss: ${action.payload || "Unknown error"}`);
-                setSnackbarSeverity("error");
-                setSnackbarOpen(true);
-            }
-        } catch (err) {
-            setSnackbarMessage(`Error: ${err.message}`);
-            setSnackbarSeverity("error");
-            setSnackbarOpen(true);
-        }
-    };
-
-    const handleManageBuySubmit = async () => {
-        try {
-            const finalPrice = buyOrderType === 'MARKET' ? (selectedHolding.ltp || 0) : Number(buyPrice);
-            const action = await dispatch(executePaperOrder({
-                symbol: selectedHolding.symbol,
-                instrument_token: selectedHolding.instrument_token,
-                quantity: Number(buyQty),
-                price: finalPrice,
-                order_type: buyOrderType,
-                currentLtp: selectedHolding.ltp || 0,
-                type: 'BUY',
-                timestamp: Date.now(),
-                sl: selectedHolding.sl || 0,
-                slPrice: selectedHolding.sl || 0,
-                riskAmount: 0,
-                riskPercentage: 0,
-                slStrategy: 'custom',
-                slPercentage: 0,
-                risk: 0
-            }));
-            if (executePaperOrder.fulfilled.match(action)) {
-                setSnackbarMessage(
-                    action.payload?.pending
-                        ? `Pending ${buyOrderType} buy order placed for ${selectedHolding.symbol} @ ₹${finalPrice}`
-                        : `Bought ${buyQty} shares of ${selectedHolding.symbol}`
-                );
-                setSnackbarSeverity("success");
-                setSnackbarOpen(true);
-                handleCloseManage();
-            } else {
-                setSnackbarMessage(`Buy order failed: ${action.payload || "Unknown error"}`);
                 setSnackbarSeverity("error");
                 setSnackbarOpen(true);
             }
@@ -299,6 +260,125 @@ const PaperHoldings = () => {
 
     const totalPortfolioValue = capital + totalCurrentValue;
     const totalRiskPercentage = totalPortfolioValue > 0 ? (totalRiskAmount / totalPortfolioValue) * 100 : 0;
+
+    const buyImpact = useMemo(() => {
+        if (!selectedHolding) {
+            return {
+                currentQty: 0,
+                currentAvg: 0,
+                currentLtp: 0,
+                existingSl: 0,
+                addQty: 0,
+                execPrice: 0,
+                addCost: 0,
+                newTotalQty: 0,
+                newAvgPrice: 0,
+                targetSl: 0,
+                currentRisk: 0,
+                currentRiskPercent: 0,
+                addRisk: 0,
+                addRiskPercent: 0,
+                newTotalRisk: 0,
+                newTotalRiskPercent: 0,
+                riskDelta: 0,
+                riskDeltaPercent: 0,
+            };
+        }
+
+        const currentQty = Number(selectedHolding.quantity) || 0;
+        const currentAvg = Number(selectedHolding.avgPrice) || 0;
+        const currentLtp = Number(selectedHolding.ltp) || currentAvg;
+        const existingSl = Number(selectedHolding.sl) || 0;
+
+        const addQty = Number(buyQty) || 0;
+        const execPrice = buyOrderType === 'MARKET' ? currentLtp : (Number(buyPrice) || currentLtp);
+        const addCost = addQty * execPrice;
+        const newTotalQty = currentQty + addQty;
+        const newAvgPrice = newTotalQty > 0 ? (currentQty * currentAvg + addCost) / newTotalQty : currentAvg;
+
+        const targetSl = buySlPrice !== '' ? Number(buySlPrice) : existingSl;
+        const pfSize = totalPortfolioValue > 0 ? totalPortfolioValue : 100000;
+
+        // Current Risk on existing position
+        const currentRisk = existingSl > 0 && currentAvg > existingSl ? (currentAvg - existingSl) * currentQty : 0;
+        const currentRiskPercent = (currentRisk / pfSize) * 100;
+
+        // Additional Risk added by the new shares at target SL
+        const addRisk = targetSl > 0 && execPrice > targetSl ? (execPrice - targetSl) * addQty : 0;
+        const addRiskPercent = (addRisk / pfSize) * 100;
+
+        // New Combined Risk across entire position
+        const newTotalRisk = targetSl > 0 && newAvgPrice > targetSl ? (newAvgPrice - targetSl) * newTotalQty : 0;
+        const newTotalRiskPercent = (newTotalRisk / pfSize) * 100;
+
+        // Risk Increase (Delta)
+        const riskDelta = Math.max(0, newTotalRisk - currentRisk);
+        const riskDeltaPercent = (riskDelta / pfSize) * 100;
+
+        return {
+            currentQty,
+            currentAvg,
+            currentLtp,
+            existingSl,
+            addQty,
+            execPrice,
+            addCost,
+            newTotalQty,
+            newAvgPrice,
+            targetSl,
+            currentRisk,
+            currentRiskPercent,
+            addRisk,
+            addRiskPercent,
+            newTotalRisk,
+            newTotalRiskPercent,
+            riskDelta,
+            riskDeltaPercent,
+        };
+    }, [selectedHolding, buyQty, buyPrice, buyOrderType, buySlPrice, totalPortfolioValue]);
+
+    const handleManageBuySubmit = async () => {
+        try {
+            const finalPrice = buyOrderType === 'MARKET' ? (selectedHolding.ltp || 0) : Number(buyPrice);
+            const targetSl = buySlPrice !== '' ? Number(buySlPrice) : Number(selectedHolding.sl || 0);
+
+            const action = await dispatch(executePaperOrder({
+                symbol: selectedHolding.symbol,
+                instrument_token: selectedHolding.instrument_token,
+                quantity: Number(buyQty),
+                price: finalPrice,
+                order_type: buyOrderType,
+                currentLtp: selectedHolding.ltp || 0,
+                type: 'BUY',
+                timestamp: Date.now(),
+                sl: targetSl,
+                slPrice: targetSl,
+                riskAmount: Number(buyImpact.riskDelta.toFixed(2)),
+                riskPercentage: Number(buyImpact.riskDeltaPercent.toFixed(2)),
+                slStrategy: 'custom',
+                slPercentage: targetSl > 0 && finalPrice > 0 ? ((Math.abs(finalPrice - targetSl) / finalPrice) * 100) : 0,
+                risk: Number(buyImpact.riskDelta.toFixed(2))
+            }));
+            if (executePaperOrder.fulfilled.match(action)) {
+                setSnackbarMessage(
+                    action.payload?.pending
+                        ? `Pending ${buyOrderType} buy order placed for ${selectedHolding.symbol} @ ₹${finalPrice}`
+                        : `Bought ${buyQty} shares of ${selectedHolding.symbol} (New total: ${buyImpact.newTotalQty} shares protected @ ₹${targetSl.toFixed(2)})`
+                );
+                setSnackbarSeverity("success");
+                setSnackbarOpen(true);
+                handleCloseManage();
+            } else {
+                setSnackbarMessage(`Buy order failed: ${action.payload || "Unknown error"}`);
+                setSnackbarSeverity("error");
+                setSnackbarOpen(true);
+            }
+        } catch (err) {
+            setSnackbarMessage(`Error: ${err.message}`);
+            setSnackbarSeverity("error");
+            setSnackbarOpen(true);
+        }
+    };
 
     const calculateBarRatio = (returnPerc, riskPerc) => {
         const total = returnPerc + riskPerc;
@@ -1086,7 +1166,7 @@ const PaperHoldings = () => {
 
                 {/* Tab 1: Buy More */}
                 {manageTab === 1 && (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, flexGrow: 1 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, flexGrow: 1 }}>
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                             <Box sx={{ display: 'flex', gap: 2 }}>
                                 <Button
@@ -1124,7 +1204,7 @@ const PaperHoldings = () => {
                             </Box>
 
                             <TextField
-                                label="Quantity"
+                                label="Additional Shares to Buy"
                                 type="number"
                                 fullWidth
                                 size="small"
@@ -1146,13 +1226,126 @@ const PaperHoldings = () => {
                                 />
                             )}
 
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1, px: 0.5 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', px: 0.5 }}>
                                 <Typography variant="body2" color="text.secondary">Estimated Cost</Typography>
                                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                    ₹{formatToIndianUnits(Number(buyQty) * (buyOrderType === 'MARKET' ? (selectedHolding?.ltp || 0) : Number(buyPrice || 0)))}
+                                    ₹{formatToIndianUnits(buyImpact.addCost)}
                                 </Typography>
                             </Box>
+
+                            {/* Stop Loss Input for Position */}
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                        Stop Loss for Position
+                                    </Typography>
+                                    <Box sx={{ display: 'flex', gap: 0.5 }}>
+                                        {buyImpact.existingSl > 0 && (
+                                            <Button
+                                                size="small"
+                                                variant="outlined"
+                                                onClick={() => setBuySlPrice(buyImpact.existingSl.toFixed(2))}
+                                                sx={{
+                                                    py: 0.2,
+                                                    px: 0.75,
+                                                    fontSize: '0.68rem',
+                                                    textTransform: 'none',
+                                                    color: '#000',
+                                                    borderColor: '#cbd5e1',
+                                                    '&:hover': { bgcolor: '#f8fafc', borderColor: '#000' }
+                                                }}
+                                            >
+                                                Keep Existing (₹{buyImpact.existingSl.toFixed(2)})
+                                            </Button>
+                                        )}
+                                        {buyImpact.newAvgPrice > 0 && (
+                                            <Button
+                                                size="small"
+                                                variant="outlined"
+                                                onClick={() => setBuySlPrice(buyImpact.newAvgPrice.toFixed(2))}
+                                                sx={{
+                                                    py: 0.2,
+                                                    px: 0.75,
+                                                    fontSize: '0.68rem',
+                                                    textTransform: 'none',
+                                                    color: '#000',
+                                                    borderColor: '#cbd5e1',
+                                                    '&:hover': { bgcolor: '#f8fafc', borderColor: '#000' }
+                                                }}
+                                            >
+                                                New BE (₹{buyImpact.newAvgPrice.toFixed(2)})
+                                            </Button>
+                                        )}
+                                    </Box>
+                                </Box>
+                                <TextField
+                                    type="number"
+                                    fullWidth
+                                    size="small"
+                                    value={buySlPrice}
+                                    onChange={(e) => setBuySlPrice(e.target.value)}
+                                    placeholder="Stop Loss Price"
+                                    InputProps={{
+                                        startAdornment: <Typography sx={{ mr: 1, color: 'text.secondary' }}>₹</Typography>
+                                    }}
+                                />
+                            </Box>
+
+                            {/* Position & Risk Impact Card */}
+                            <Box sx={{ p: 2, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                                    Position & Risk Impact
+                                </Typography>
+
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <Typography variant="body2" color="text.secondary">Total Position</Typography>
+                                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                        {buyImpact.currentQty} → <strong>{buyImpact.newTotalQty} shares</strong> (+{buyQty || 0})
+                                    </Typography>
+                                </Box>
+
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <Typography variant="body2" color="text.secondary">Est. New Avg Price</Typography>
+                                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                        ₹{buyImpact.currentAvg.toFixed(2)} → ₹{buyImpact.newAvgPrice.toFixed(2)}
+                                    </Typography>
+                                </Box>
+
+                                <Divider sx={{ my: 0.5 }} />
+
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <Typography variant="body2" color="text.secondary">Current Position Risk</Typography>
+                                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                        ₹{buyImpact.currentRisk.toFixed(2)} ({buyImpact.currentRiskPercent.toFixed(2)}%)
+                                    </Typography>
+                                </Box>
+
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626' }}>
+                                    <Typography variant="body2" color="inherit" sx={{ fontWeight: 600 }}>
+                                        Risk Increase (Delta)
+                                    </Typography>
+                                    <Typography variant="body2" sx={{ fontWeight: 700, color: 'inherit' }}>
+                                        +₹{buyImpact.riskDelta.toFixed(2)} (+{buyImpact.riskDeltaPercent.toFixed(2)}%)
+                                    </Typography>
+                                </Box>
+
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', color: '#b91c1c' }}>
+                                    <Typography variant="body2" sx={{ fontWeight: 600 }} color="inherit">
+                                        New Total Risk
+                                    </Typography>
+                                    <Typography variant="body2" sx={{ fontWeight: 700, color: 'inherit' }}>
+                                        ₹{buyImpact.newTotalRisk.toFixed(2)} ({buyImpact.newTotalRiskPercent.toFixed(2)}%)
+                                    </Typography>
+                                </Box>
+
+                                <Box sx={{ mt: 0.5, p: 1, bgcolor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 1.5 }}>
+                                    <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 600, display: 'block', lineHeight: 1.35 }}>
+                                        🛡️ <strong>SL Exit Quantity:</strong> When Stop Loss (₹{Number(buyImpact.targetSl || 0).toFixed(2)}) is hit, all <strong>{buyImpact.newTotalQty} shares</strong> (current {buyImpact.currentQty} + new {buyQty || 0}) will be sold.
+                                    </Typography>
+                                </Box>
+                            </Box>
                         </Box>
+
                         <Button
                             variant="contained"
                             fullWidth
@@ -1169,7 +1362,7 @@ const PaperHoldings = () => {
                                 '&.Mui-disabled': { bgcolor: '#f1f5f9 !important', color: '#94a3b8 !important' }
                             }}
                         >
-                            Place Buy Order
+                            Place Buy Order ({buyImpact.newTotalQty} Total Shares)
                         </Button>
                     </Box>
                 )}

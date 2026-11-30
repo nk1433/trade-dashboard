@@ -28,7 +28,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { executePaperOrder } from '../../Store/paperTradeSlice';
 import { commonInputProps } from '../../utils/themeStyles';
 import { calculateAllocationIntent } from '../../utils/calculateMetrics';
-import { fetchHistoricalData } from '../TradingView/datafeed/services/upstoxApiService';
+import { fetchHistoricalData, fetchIntradayData } from '../TradingView/datafeed/services/upstoxApiService';
 import NewWindow from '../molicules/NewWindow';
 
 const formatShortAmount = (value) => {
@@ -41,13 +41,54 @@ const formatShortAmount = (value) => {
 
 const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, token, initialSide = 'BUY' }) => {
     const dispatch = useDispatch();
-    const capital = useSelector((state) => state.paperTrade.capital); // Get Paper Capital
+    const paperTrade = useSelector((state) => state.paperTrade);
+    const portfolioState = useSelector((state) => state.portfolio);
+    const settings = useSelector((state) => state.settings);
+
+    const currentTradingMode = tradingMode || settings?.tradingMode || 'PAPER';
+
+    // Available Capital (Cash)
+    const availableCapital = useMemo(() => {
+        if (currentTradingMode === 'PRODUCTION') {
+            return Number(portfolioState?.prod?.portfolioSize) || 0;
+        }
+        return Number(paperTrade?.capital) || 0;
+    }, [currentTradingMode, portfolioState?.prod?.portfolioSize, paperTrade?.capital]);
+
+    // Paper Holdings Value
+    const paperHoldingsValue = useMemo(() => {
+        const holdings = paperTrade?.holdings || [];
+        return holdings.reduce((sum, h) => {
+            const val = Number(h.currentValue) 
+                || (Number(h.quantity) * Number(h.ltp || h.avgPrice)) 
+                || Number(h.invested) 
+                || 0;
+            return sum + val;
+        }, 0);
+    }, [paperTrade?.holdings]);
+
+    // Total Capital (Total Portfolio Value)
+    const totalCapital = useMemo(() => {
+        if (currentTradingMode === 'PRODUCTION') {
+            const prodSize = Number(portfolioState?.prod?.portfolioSize) || 0;
+            return prodSize > 0 ? prodSize : 100000;
+        }
+        // In PAPER mode: Total Value = Cash Balance + Current Holdings Value
+        const calculatedTotal = (Number(paperTrade?.capital) || 0) + paperHoldingsValue;
+        const configuredPaperSize = Number(portfolioState?.paper?.portfolioSize) || 0;
+
+        if (paperHoldingsValue > 0) {
+            return calculatedTotal;
+        }
+        return configuredPaperSize > 0 ? configuredPaperSize : (calculatedTotal > 0 ? calculatedTotal : 100000);
+    }, [currentTradingMode, portfolioState, paperTrade?.capital, paperHoldingsValue]);
+
     const [side, setSide] = useState(initialSide); // BUY or SELL
     const [orderType, setOrderType] = useState('MARKET'); // MARKET, LIMIT, STOP
     const [quantity, setQuantity] = useState(1);
     const [price, setPrice] = useState(currentPrice);
     const [triggerPrice, setTriggerPrice] = useState(currentPrice);
-    const [tactic, setTactic] = useState('custom'); // 'custom', '2pct_open', 'open_price', 'fixed_qty_risk'
+    const [tactic, setTactic] = useState('open_price'); // 'custom', 'half_stop', 'open_price', '2pct_open', 'fixed_qty_risk'
     const [isPoppedOut, setIsPoppedOut] = useState(false);
 
     // Reset popout state when panel is fully closed
@@ -67,18 +108,6 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
     const [rewardAmount, setRewardAmount] = useState(0);
     const [rrRatio, setRrRatio] = useState(0);
 
-    // Dynamic Metrics State
-    const settings = useSelector((state) => state.settings); // Get Settings
-    const portfolio = useSelector((state) => state.orders); // Access orders slice which contains 'holdings' but seemingly not portfolio config?
-    // Wait, upstoxs.js accessed 'portfolio' from state. Let's assume there is a portfolio slice or we use paperTrade/settings. 
-    // Checking upstoxs.js again: const { portfolio, settings, orders: { stats } } = state.getState();
-    // It seems 'portfolio' is a slice. Let me check Store/index.js output. 
-    // Validating from Store/index.js in next step if needed, but for now I will rely on standard access.
-    // Actually, I will use a safe fallback for riskPercentage.
-
-    // Assuming portfolio slice exists or we derive risk from settings/paperTrade. 
-    // For now, I'll stick to what I see in `OrderPanel`: paperTrade.capital
-
     const [calcMetrics, setCalcMetrics] = useState({
         quantity: 1,
         riskAmount: 0,
@@ -89,15 +118,31 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
 
     const [lastCandle, setLastCandle] = useState(null);
 
-    // Fetch the latest daily OHLC when the panel opens
+    // Fetch the latest daily OHLC when the panel opens (prefer intraday for today's live daily candle)
     useEffect(() => {
         if (open && script?.instrumentKey) {
-            const toDate = new Date().toISOString().split('T')[0];
-            const fromDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]; // past week
+            const sOpen = Number(script?.currentDayOpen || script?.open) || 0;
+            const sHigh = Number(script?.dayHigh || script?.high) || 0;
+            const sLow = Number(script?.dayLow || script?.low) || 0;
+            const sClose = Number(currentPrice || script?.ltp || script?.close) || 0;
 
-            fetchHistoricalData(script.instrumentKey, 'days', '1', fromDate, toDate)
+            // Seed immediately from live script properties so user never sees blank/stale candle
+            if (sOpen > 0) {
+                setLastCandle({
+                    open: sOpen,
+                    high: sHigh > 0 ? sHigh : sOpen,
+                    low: sLow > 0 ? sLow : sOpen,
+                    close: sClose > 0 ? sClose : sOpen
+                });
+            }
+
+            const toDate = new Date().toISOString().split('T')[0];
+            const fromDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+            // 1. Fetch today's intraday daily candle first
+            fetchIntradayData(script.instrumentKey, 'days', '1')
                 .then(res => {
-                    if (res.data?.data?.candles?.length > 0) {
+                    if (res?.data?.data?.candles?.length > 0) {
                         const c = res.data.data.candles[0];
                         setLastCandle({
                             open: c[1],
@@ -105,13 +150,57 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                             low: c[3],
                             close: c[4]
                         });
+                        return;
                     }
+                    // Fallback to historical if no intraday candle returned
+                    return fetchHistoricalData(script.instrumentKey, 'days', '1', fromDate, toDate).then(histRes => {
+                        if (histRes?.data?.data?.candles?.length > 0) {
+                            const c = histRes.data.data.candles[0];
+                            setLastCandle(prev => (prev?.open ? prev : {
+                                open: c[1],
+                                high: c[2],
+                                low: c[3],
+                                close: c[4]
+                            }));
+                        }
+                    });
                 })
-                .catch(err => console.error("Failed to fetch OHLC", err));
+                .catch(err => {
+                    console.error("Failed to fetch intraday OHLC, trying historical", err);
+                    fetchHistoricalData(script.instrumentKey, 'days', '1', fromDate, toDate)
+                        .then(histRes => {
+                            if (histRes?.data?.data?.candles?.length > 0) {
+                                const c = histRes.data.data.candles[0];
+                                setLastCandle(prev => (prev?.open ? prev : {
+                                    open: c[1],
+                                    high: c[2],
+                                    low: c[3],
+                                    close: c[4]
+                                }));
+                            }
+                        })
+                        .catch(e => console.error("Historical OHLC also failed", e));
+                });
         } else {
             setLastCandle(null);
         }
-    }, [open, script?.instrumentKey]);
+    }, [open, script?.instrumentKey, script?.currentDayOpen, script?.open]);
+
+    // Live sync for lastCandle with current price ticks
+    useEffect(() => {
+        const livePx = Number(currentPrice || script?.ltp);
+        if (livePx > 0) {
+            setLastCandle(prev => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    close: livePx,
+                    high: Math.max(prev.high || livePx, livePx),
+                    low: Math.min(prev.low || livePx, livePx)
+                };
+            });
+        }
+    }, [currentPrice, script?.ltp]);
 
     useEffect(() => {
         if (lastCandle && (!price || price === 0)) {
@@ -138,15 +227,11 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
             setSide(initialSide);
 
             // Initial Calculation
-            const initialRisk = script.lossInMoney || (capital * 0.0025); // Default to script risk or 0.25% of capital
+            const initialRisk = script.lossInMoney || (totalCapital * 0.0025); // Default to script risk or 0.25% of capital
             setCalcMetrics(prev => ({ ...prev, riskAmount: initialRisk }));
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, script?.instrumentKey]); // ONLY run when panel opens or script changes
-
-    // Live Quantity Updates (Sync with System Metrics)
-    // Removed because it forcibly overrides custom or fixed quantities on every script update.
-    // Tactic logic (re-applying tactic on price change) already handles dynamic quantity updates.
 
     // Live Price Updates
     useEffect(() => {
@@ -154,8 +239,6 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
             const effectivePrice = currentPrice || script?.ltp || 0;
             if (effectivePrice > 0) {
                 setPrice(effectivePrice);
-                // Trigger price usually follows LTP for STOP orders? Or fixed?
-                // If Market, trigger doesn't matter much unless switching to STOP.
             }
         }
     }, [currentPrice, orderType, open, script]);
@@ -171,7 +254,7 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
         const investment = qty * ltp;
         const riskAmount = slEnabled && sl > 0 ? Math.abs(ltp - sl) * qty : 0;
 
-        const effectiveCapital = capital || 100000;
+        const effectiveCapital = totalCapital || 100000;
 
         setCalcMetrics({
             quantity: qty,
@@ -181,50 +264,106 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
             allocPercent: ((investment / effectiveCapital) * 100).toFixed(2)
         });
 
-    }, [quantity, price, slPrice, slEnabled, capital]);
+    }, [quantity, price, slPrice, slEnabled, totalCapital]);
+
+    // Reference prices for today's candle
+    const openPrice = Number(script?.currentDayOpen || script?.open || lastCandle?.open || (price * 0.99));
+    const lowPrice = Number(lastCandle?.low || script?.dayLow || script?.low || 0);
+    const highPrice = Number(lastCandle?.high || script?.dayHigh || script?.high || 0);
 
     // Pre-calculate projections for UI
     const tacticProjections = useMemo(() => {
         const entry = Number(price) || 0;
-        const openPrice = Number(lastCandle?.open || script?.currentDayOpen || script?.open || (entry * 0.99));
-        const effectiveCapital = capital || 100000;
+        const effectiveCapital = totalCapital || 100000;
         const riskPct = settings?.riskOfPortfolio || 0.25;
 
-        // 2% Open
+        // 1. Half Stop: Halfway between Entry Price and Open Price (or Low/High of day)
+        let slHalfStop;
+        if (side === 'BUY') {
+            if (openPrice < entry) {
+                slHalfStop = (entry + openPrice) / 2;
+            } else if (lowPrice > 0 && lowPrice < entry) {
+                slHalfStop = (entry + lowPrice) / 2;
+            } else {
+                slHalfStop = entry * 0.995;
+            }
+        } else {
+            if (openPrice > entry) {
+                slHalfStop = (entry + openPrice) / 2;
+            } else if (highPrice > entry) {
+                slHalfStop = (entry + highPrice) / 2;
+            } else {
+                slHalfStop = entry * 1.005;
+            }
+        }
+        const intentHalfStop = calculateAllocationIntent(maxAlloc, effectiveCapital, entry, slHalfStop, riskPct);
+        const qtyHalfStop = forceMaxAlloc ? intentHalfStop.sharesAllowedByInvestment : intentHalfStop.sharesToBuy;
+
+        // 2. Open Price SL
+        const intentOpen = calculateAllocationIntent(maxAlloc, effectiveCapital, entry, openPrice, riskPct);
+        const qtyOpen = forceMaxAlloc ? intentOpen.sharesAllowedByInvestment : intentOpen.sharesToBuy;
+
+        // 3. 2% Open Risk
         const sl2Pct = side === 'BUY' ? openPrice * 0.98 : openPrice * 1.02;
         const intent2Pct = calculateAllocationIntent(maxAlloc, effectiveCapital, entry, sl2Pct, riskPct);
         const qty2Pct = forceMaxAlloc ? intent2Pct.sharesAllowedByInvestment : intent2Pct.sharesToBuy;
 
-        // Open Price
-        const intentOpen = calculateAllocationIntent(maxAlloc, effectiveCapital, entry, openPrice, riskPct);
-        const qtyOpen = forceMaxAlloc ? intentOpen.sharesAllowedByInvestment : intentOpen.sharesToBuy;
-
-        // Fixed Qty (uses current input quantity)
+        // 4. Fixed Qty (uses current input quantity)
         const currentQty = Number(quantity) || 1;
         const targetRiskAmount = (riskPct / 100) * effectiveCapital;
         const riskPerShare = targetRiskAmount / currentQty;
         const slFixedQty = side === 'BUY' ? entry - riskPerShare : entry + riskPerShare;
 
         return {
-            '2pct_open': { sl: sl2Pct.toFixed(2), qty: qty2Pct },
-            'open_price': { sl: openPrice.toFixed(2), qty: qtyOpen },
+            'half_stop': { sl: slHalfStop.toFixed(2), qty: qtyHalfStop || 0 },
+            'open_price': { sl: openPrice.toFixed(2), qty: qtyOpen || 0 },
+            '2pct_open': { sl: sl2Pct.toFixed(2), qty: qty2Pct || 0 },
             'fixed_qty_risk': { sl: slFixedQty.toFixed(2), qty: currentQty }
         };
-    }, [price, side, script, capital, settings, quantity, maxAlloc, lastCandle, forceMaxAlloc]);
+    }, [price, side, script, totalCapital, settings, quantity, maxAlloc, lastCandle, forceMaxAlloc, openPrice, lowPrice, highPrice]);
 
     // Apply Tactic Logic
     const applyTactic = (selectedTactic, currentQty, currentPriceVal) => {
         const entry = Number(currentPriceVal) || 0;
-        const openPrice = Number(lastCandle?.open || script?.currentDayOpen || script?.open || (entry * 0.99)); // Fallback if open price missing
-        const effectiveCapital = capital || 100000;
+        const effectiveCapital = totalCapital || 100000;
         const riskPct = settings?.riskOfPortfolio || 0.25;
 
         let newSl = slPrice;
         let newQty = currentQty;
 
-        if (selectedTactic === '2pct_open') {
+        if (selectedTactic === 'half_stop') {
             setSlEnabled(true);
-            newSl = side === 'BUY' ? openPrice * 0.98 : openPrice * 1.02;
+            let calculatedHalfSl;
+            if (side === 'BUY') {
+                if (openPrice < entry) {
+                    calculatedHalfSl = (entry + openPrice) / 2;
+                } else if (lowPrice > 0 && lowPrice < entry) {
+                    calculatedHalfSl = (entry + lowPrice) / 2;
+                } else {
+                    calculatedHalfSl = entry * 0.995;
+                }
+            } else {
+                if (openPrice > entry) {
+                    calculatedHalfSl = (entry + openPrice) / 2;
+                } else if (highPrice > entry) {
+                    calculatedHalfSl = (entry + highPrice) / 2;
+                } else {
+                    calculatedHalfSl = entry * 1.005;
+                }
+            }
+            newSl = calculatedHalfSl;
+            setSlPrice(newSl.toFixed(2));
+
+            const intent = calculateAllocationIntent(maxAlloc, effectiveCapital, entry, newSl, riskPct);
+            if (intent.sharesToBuy > 0 || forceMaxAlloc) {
+                newQty = forceMaxAlloc ? intent.sharesAllowedByInvestment : intent.sharesToBuy;
+            } else {
+                newQty = 0;
+            }
+            setQuantity(newQty);
+        } else if (selectedTactic === 'open_price') {
+            setSlEnabled(true);
+            newSl = openPrice;
             setSlPrice(newSl.toFixed(2));
 
             const intent = calculateAllocationIntent(maxAlloc, effectiveCapital, entry, newSl, riskPct);
@@ -234,9 +373,9 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                 newQty = 0; // Explicitly clear if invalid
             }
             setQuantity(newQty);
-        } else if (selectedTactic === 'open_price') {
+        } else if (selectedTactic === '2pct_open') {
             setSlEnabled(true);
-            newSl = openPrice;
+            newSl = side === 'BUY' ? openPrice * 0.98 : openPrice * 1.02;
             setSlPrice(newSl.toFixed(2));
 
             const intent = calculateAllocationIntent(maxAlloc, effectiveCapital, entry, newSl, riskPct);
@@ -265,7 +404,7 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
         applyTactic(newTactic, quantity, price);
     };
 
-    // NEW HANDLER for SL Change
+    // Handler for SL Change
     const handleSlChange = (newSl) => {
         setSlPrice(newSl);
         setTactic('custom'); // User manually overrode SL
@@ -273,7 +412,7 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
 
         const entry = Number(price);
         const sl = Number(newSl);
-        const effectiveCapital = capital || 100000;
+        const effectiveCapital = totalCapital || 100000;
         const riskPct = settings?.riskOfPortfolio || 0.25;
 
         const intent = calculateAllocationIntent(
@@ -289,7 +428,7 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
         }
     };
 
-    // NEW HANDLER for Quantity Change
+    // Handler for Quantity Change
     const handleQuantityChange = (newQty) => {
         setQuantity(newQty);
 
@@ -301,18 +440,16 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
         const qty = Number(newQty);
         if (qty > 0 && price) {
             const entry = Number(price);
-            const effectiveCapital = capital || 100000;
+            const effectiveCapital = totalCapital || 100000;
             const riskPct = settings?.riskOfPortfolio || 0.25;
 
             // Auto-update SL ONLY if we want static risk (fixed_qty_risk)
-            if (tactic === 'fixed_qty_risk' || tactic === 'custom') { // Wait, if custom, do they want auto-SL on Qty change? No. The user said 'Another one is for high priced stocks where i will buy static quantities... it will automatically adjust the sl price'. So ONLY fixed_qty_risk should do this.
-                if (tactic === 'fixed_qty_risk') {
-                    const targetRiskAmount = (riskPct / 100) * effectiveCapital;
-                    const riskPerShare = targetRiskAmount / qty;
-                    const calculatedSl = side === 'BUY' ? entry - riskPerShare : entry + riskPerShare;
-                    if (calculatedSl > 0) {
-                        setSlPrice(calculatedSl.toFixed(2));
-                    }
+            if (tactic === 'fixed_qty_risk') {
+                const targetRiskAmount = (riskPct / 100) * effectiveCapital;
+                const riskPerShare = targetRiskAmount / qty;
+                const calculatedSl = side === 'BUY' ? entry - riskPerShare : entry + riskPerShare;
+                if (calculatedSl > 0) {
+                    setSlPrice(calculatedSl.toFixed(2));
                 }
             }
         }
@@ -323,11 +460,11 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
         if (!open) return;
         if (tactic === 'fixed_qty_risk') {
             applyTactic('fixed_qty_risk', quantity, price);
-        } else if (tactic === '2pct_open' || tactic === 'open_price') {
+        } else if (tactic === '2pct_open' || tactic === 'open_price' || tactic === 'half_stop') {
             applyTactic(tactic, quantity, price);
         }
         // For 'custom', we do NOT recalculate on every tick to ensure user's manual inputs are preserved.
-    }, [side, price, tactic, maxAlloc, lastCandle, forceMaxAlloc, slPrice]);
+    }, [side, price, tactic, maxAlloc, lastCandle, forceMaxAlloc, totalCapital]);
 
     // Replaces the direct setSlPrice in render
 
@@ -583,7 +720,7 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                                 <Typography variant="caption" sx={{ color: '#787b86', lineHeight: 1.2 }}>Max Alloc %</Typography>
                                 <Typography sx={{ color: '#b2b5be', fontSize: '0.65rem', lineHeight: 1 }}>
-                                    (₹{formatShortAmount((maxAlloc / 100) * (capital || 100000))})
+                                    (₹{formatShortAmount((maxAlloc / 100) * (totalCapital || 100000))})
                                 </Typography>
                             </Box>
                             <TextField
@@ -642,20 +779,25 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                         <ToggleButton value="custom" sx={{ flexDirection: 'column', gap: 0.25, justifyContent: 'center' }}>
                             <Typography sx={{ fontSize: '0.75rem', fontWeight: 'inherit', textTransform: 'none' }}>Manual Custom</Typography>
                         </ToggleButton>
-                        <ToggleButton value="2pct_open" sx={{ flexDirection: 'column', gap: 0.25 }}>
-                            <Typography sx={{ fontSize: '0.75rem', fontWeight: 'inherit', textTransform: 'none' }}>2% Open Risk</Typography>
-                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>SL: {tacticProjections['2pct_open'].sl}</Typography>
-                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>Qty: {tacticProjections['2pct_open'].qty}</Typography>
+                        <ToggleButton value="half_stop" sx={{ flexDirection: 'column', gap: 0.25 }}>
+                            <Typography sx={{ fontSize: '0.75rem', fontWeight: 'inherit', textTransform: 'none' }}>Half Stop</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>SL: {tacticProjections['half_stop']?.sl}</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>Qty: {tacticProjections['half_stop']?.qty}</Typography>
                         </ToggleButton>
                         <ToggleButton value="open_price" sx={{ flexDirection: 'column', gap: 0.25 }}>
                             <Typography sx={{ fontSize: '0.75rem', fontWeight: 'inherit', textTransform: 'none' }}>Open Price SL</Typography>
-                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>SL: {tacticProjections['open_price'].sl}</Typography>
-                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>Qty: {tacticProjections['open_price'].qty}</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>SL: {tacticProjections['open_price']?.sl}</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>Qty: {tacticProjections['open_price']?.qty}</Typography>
+                        </ToggleButton>
+                        <ToggleButton value="2pct_open" sx={{ flexDirection: 'column', gap: 0.25 }}>
+                            <Typography sx={{ fontSize: '0.75rem', fontWeight: 'inherit', textTransform: 'none' }}>2% Open Risk</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>SL: {tacticProjections['2pct_open']?.sl}</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>Qty: {tacticProjections['2pct_open']?.qty}</Typography>
                         </ToggleButton>
                         <ToggleButton value="fixed_qty_risk" sx={{ flexDirection: 'column', gap: 0.25 }}>
                             <Typography sx={{ fontSize: '0.75rem', fontWeight: 'inherit', textTransform: 'none' }}>Fixed Qty Risk</Typography>
-                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>SL: {tacticProjections['fixed_qty_risk'].sl}</Typography>
-                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>Qty: {tacticProjections['fixed_qty_risk'].qty}</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>SL: {tacticProjections['fixed_qty_risk']?.sl}</Typography>
+                            <Typography sx={{ fontSize: '0.65rem', opacity: 0.8, textTransform: 'none' }}>Qty: {tacticProjections['fixed_qty_risk']?.qty}</Typography>
                         </ToggleButton>
                     </ToggleButtonGroup>
                 </Box>
@@ -767,6 +909,57 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                                     Stop Loss must be below the Entry Price.
                                 </Typography>
                             )}
+                            {/* Quick SL Presets */}
+                            {slEnabled && (
+                                <Box sx={{ display: 'flex', gap: 0.75, ml: '100px', mt: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                                    <Button
+                                        size="small"
+                                        variant="outlined"
+                                        onClick={() => {
+                                            if (tacticProjections['half_stop']?.sl) {
+                                                handleSlChange(tacticProjections['half_stop'].sl);
+                                            }
+                                        }}
+                                        sx={{ py: 0.1, px: 0.75, fontSize: '0.68rem', textTransform: 'none', minHeight: 20, height: 22, borderColor: '#d0d5dd', color: '#1976d2' }}
+                                    >
+                                        Half Stop (₹{tacticProjections['half_stop']?.sl})
+                                    </Button>
+                                    <Button
+                                        size="small"
+                                        variant="outlined"
+                                        onClick={() => {
+                                            if (tacticProjections['open_price']?.sl) {
+                                                handleSlChange(tacticProjections['open_price'].sl);
+                                            }
+                                        }}
+                                        sx={{ py: 0.1, px: 0.75, fontSize: '0.68rem', textTransform: 'none', minHeight: 20, height: 22, borderColor: '#d0d5dd', color: '#1976d2' }}
+                                    >
+                                        Open (₹{tacticProjections['open_price']?.sl})
+                                    </Button>
+                                    <Button
+                                        size="small"
+                                        variant="outlined"
+                                        onClick={() => {
+                                            if (tacticProjections['2pct_open']?.sl) {
+                                                handleSlChange(tacticProjections['2pct_open'].sl);
+                                            }
+                                        }}
+                                        sx={{ py: 0.1, px: 0.75, fontSize: '0.68rem', textTransform: 'none', minHeight: 20, height: 22, borderColor: '#d0d5dd', color: '#1976d2' }}
+                                    >
+                                        2% Open (₹{tacticProjections['2pct_open']?.sl})
+                                    </Button>
+                                    {lowPrice > 0 && ((side === 'BUY' && lowPrice < Number(price)) || (side === 'SELL' && lowPrice > Number(price))) && (
+                                        <Button
+                                            size="small"
+                                            variant="outlined"
+                                            onClick={() => handleSlChange(lowPrice.toFixed(2))}
+                                            sx={{ py: 0.1, px: 0.75, fontSize: '0.68rem', textTransform: 'none', minHeight: 20, height: 22, borderColor: '#d0d5dd', color: '#1976d2' }}
+                                        >
+                                            LOD (₹{lowPrice.toFixed(2)})
+                                        </Button>
+                                    )}
+                                </Box>
+                            )}
                         </Box>
 
 
@@ -842,8 +1035,12 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                         </>
                     )}
                     <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <Typography variant="caption" color="text.secondary">Available Capital</Typography>
+                        <Typography variant="caption" fontWeight={600}>₹{formatShortAmount(availableCapital)}</Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                         <Typography variant="caption" color="text.secondary">Total Capital</Typography>
-                        <Typography variant="caption" fontWeight={600}>₹{formatShortAmount(capital || 100000)}</Typography>
+                        <Typography variant="caption" fontWeight={600}>₹{formatShortAmount(totalCapital || 100000)}</Typography>
                     </Box>
                 </Box>
 

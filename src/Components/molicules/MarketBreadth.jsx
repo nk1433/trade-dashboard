@@ -12,6 +12,7 @@ import moment from 'moment';
 import { syncMarketBreadthData, syncIntradayMarketBreadthData } from '../../Store/marketBreadth';
 import { Button } from '@mui/material';
 import SAInsights from './SAInsights';
+import FreshHighsLowsCard from './FreshHighsLowsCard';
 
 // Helper for Up/Down 4% Coloring
 const getUpDown4Color = (params, type) => {
@@ -40,24 +41,22 @@ const getUpDown4Color = (params, type) => {
 };
 
 const getStrongCloseColor = (params, type) => {
-  let style = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+  const style = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+  const count = params.value;
+  if (count === undefined || count === null) return style;
 
-  const poolSize = type === 'up' ? (params.row.up4Percent || 0) : (params.row.down4Percent || 0);
-  const ratio = type === 'up' ? (params.row.strongCloseUpRatio || 0) : (params.row.strongCloseDownRatio || 0);
-
-  const isMeaningfulSample = poolSize >= 15;
-
+  // Strong Close Up: high count = Green, low count = Red
+  // Strong Close Down: low count = Green, high count = Red
   if (type === 'up') {
-    if (ratio >= 0.75 && isMeaningfulSample) return { ...style, backgroundColor: '#006400', color: '#fff' }; // Dark Green
-    if (ratio <= 0.30 && isMeaningfulSample) return { ...style, backgroundColor: '#8b0000', color: '#fff' }; // Dark Red
-    if (ratio >= 0.60) return { ...style, backgroundColor: '#c6efce', color: '#004d00' }; // Light Green
-    if (ratio <= 0.40) return { ...style, backgroundColor: '#ffc7ce', color: '#800000' }; // Light Red
+    if (count >= 60) return { ...style, backgroundColor: '#006400', color: '#fff' }; // Dark Green
+    if (count >= 35) return { ...style, backgroundColor: '#c6efce', color: '#004d00' }; // Light Green
+    if (count <= 5) return { ...style, backgroundColor: '#8b0000', color: '#fff' }; // Dark Red
+    if (count <= 15) return { ...style, backgroundColor: '#ffc7ce', color: '#800000' }; // Light Red
   } else {
-    // Down days naturally close weaker, so the baseline ratio is higher (typically 65-75%)
-    if (ratio >= 0.80 && isMeaningfulSample) return { ...style, backgroundColor: '#8b0000', color: '#fff' }; // Dark Red
-    if (ratio <= 0.40 && isMeaningfulSample) return { ...style, backgroundColor: '#006400', color: '#fff' }; // Dark Green
-    if (ratio >= 0.75) return { ...style, backgroundColor: '#ffc7ce', color: '#800000' }; // Light Red
-    if (ratio <= 0.55) return { ...style, backgroundColor: '#c6efce', color: '#004d00' }; // Light Green
+    if (count <= 5) return { ...style, backgroundColor: '#006400', color: '#fff' }; // Dark Green
+    if (count <= 15) return { ...style, backgroundColor: '#c6efce', color: '#004d00' }; // Light Green
+    if (count >= 60) return { ...style, backgroundColor: '#8b0000', color: '#fff' }; // Dark Red
+    if (count >= 35) return { ...style, backgroundColor: '#ffc7ce', color: '#800000' }; // Light Red
   }
 
   return style;
@@ -159,7 +158,7 @@ const columns = [
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
-      <div style={getCellStyle(params.value, 1, 'up')}>{params.value}</div>
+      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{params.value}</div>
     )
   },
   {
@@ -213,7 +212,7 @@ const columns = [
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
-      <div style={getCellStyle(params.value, 1, 'up')}>{params.value}</div>
+      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{params.value}</div>
     )
   },
   {
@@ -560,6 +559,9 @@ const MarketBreadthTable = () => {
             </FormControl>
           </Box>
         </Box>
+
+        {/* Fresh Highs Against Fresh Lows (UI) */}
+        <FreshHighsLowsCard />
 
         {/* Chart Section */}
         <Paper sx={{ p: 3, mb: 4, borderRadius: 2, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
