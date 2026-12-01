@@ -60,8 +60,8 @@ export const useWatchlistFilter = () => {
 
   const [otherSettings, setOtherSettings] = useState({});
   const [selectedIndex, setSelectedIndex] = useState('all');
-  const [selectedSector, setSelectedSector] = useState('');
-  const [selectedIndustry, setSelectedIndustry] = useState('');
+  const [selectedSector, setSelectedSector] = useState([]);
+  const [selectedIndustry, setSelectedIndustry] = useState([]);
 
   const lastSyncedRef = useRef(JSON.stringify({
     ...otherSettings,
@@ -138,31 +138,34 @@ export const useWatchlistFilter = () => {
   const industryOptions = useMemo(() => {
     const industries = new Set();
     universe.forEach((script) => {
-      if (!selectedSector || script.sector === selectedSector) {
+      if (selectedSector.length === 0 || selectedSector.includes(script.sector)) {
         if (script.industry) industries.add(script.industry);
       }
     });
     return Array.from(industries).sort((a, b) => a.localeCompare(b));
   }, [selectedSector]);
 
-  const handleSectorChange = useCallback((sector) => {
-    const nextSector = sector || '';
-    setSelectedSector(nextSector);
-    if (nextSector && selectedIndustry) {
-      const stillValid = universe.some(
-        (s) => s.sector === nextSector && s.industry === selectedIndustry
+  const handleSectorChange = useCallback((sectors) => {
+    const nextSectors = Array.isArray(sectors) ? sectors : (sectors ? [sectors] : []);
+    setSelectedSector(nextSectors);
+    if (nextSectors.length > 0 && selectedIndustry.length > 0) {
+      const validIndustries = selectedIndustry.filter((ind) =>
+        universe.some((s) => nextSectors.includes(s.sector) && s.industry === ind)
       );
-      if (!stillValid) setSelectedIndustry('');
+      if (validIndustries.length !== selectedIndustry.length) {
+        setSelectedIndustry(validIndustries);
+      }
     }
   }, [selectedIndustry]);
 
-  const handleIndustryChange = useCallback((industry) => {
-    setSelectedIndustry(industry || '');
+  const handleIndustryChange = useCallback((industries) => {
+    const nextIndustries = Array.isArray(industries) ? industries : (industries ? [industries] : []);
+    setSelectedIndustry(nextIndustries);
   }, []);
 
   const clearSectorIndustryFilters = useCallback(() => {
-    setSelectedSector('');
-    setSelectedIndustry('');
+    setSelectedSector([]);
+    setSelectedIndustry([]);
   }, []);
 
   // 2. Persist to LocalStorage whenever flaggedStocks or customLists changes
@@ -418,14 +421,16 @@ export const useWatchlistFilter = () => {
       case 'purpleList': return getFlaggedList('purple');
       case 'all': {
         const allScripts = orderMetrics || {};
-        if (!selectedSector && !selectedIndustry) return allScripts;
+        const hasSectorFilter = Array.isArray(selectedSector) ? selectedSector.length > 0 : Boolean(selectedSector);
+        const hasIndustryFilter = Array.isArray(selectedIndustry) ? selectedIndustry.length > 0 : Boolean(selectedIndustry);
+        if (!hasSectorFilter && !hasIndustryFilter) return allScripts;
         const filtered = {};
         Object.entries(allScripts).forEach(([ik, item]) => {
           const meta = universeByKey[ik] || universeMap[item?.symbol];
           const sector = item?.sector || meta?.sector || '';
           const industry = item?.industry || meta?.industry || '';
-          if (selectedSector && sector !== selectedSector) return;
-          if (selectedIndustry && industry !== selectedIndustry) return;
+          if (hasSectorFilter && !selectedSector.includes(sector)) return;
+          if (hasIndustryFilter && !selectedIndustry.includes(industry)) return;
           filtered[ik] = { ...item, sector, industry };
         });
         return filtered;
