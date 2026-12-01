@@ -62,6 +62,19 @@ const getStrongCloseColor = (params, type) => {
   return style;
 };
 
+const getStrongStartColor = (params) => {
+  const style = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+  const count = params.value;
+  if (count === undefined || count === null) return style;
+
+  if (count >= 60) return { ...style, backgroundColor: '#006400', color: '#fff' }; // Dark Green
+  if (count >= 35) return { ...style, backgroundColor: '#c6efce', color: '#004d00' }; // Light Green
+  if (count <= 5) return { ...style, backgroundColor: '#8b0000', color: '#fff' }; // Dark Red
+  if (count <= 15) return { ...style, backgroundColor: '#ffc7ce', color: '#800000' }; // Light Red
+
+  return style;
+};
+
 // Generic Helper for Threshold Coloring
 const getCellStyle = (value, threshold, type) => {
   let style = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' };
@@ -203,6 +216,17 @@ const columns = [
     headerAlign: 'center',
     renderCell: (params) => (
       <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(params.value * 100).toFixed(2)}%</div>
+    )
+  },
+  {
+    field: 'strongStartCount',
+    headerName: 'Strong Start Count',
+    width: 140,
+    type: 'number',
+    align: 'center',
+    headerAlign: 'center',
+    renderCell: (params) => (
+      <div style={getStrongStartColor(params)}>{params.value ?? 0}</div>
     )
   },
   {
@@ -608,7 +632,7 @@ const MarketBreadthTable = () => {
             columns={columns.map(c => ({
               ...c,
               headerClassName:
-                ['up4Percent', 'down4Percent', 'ratio5d', 'ratio10d', 'up25PctQuarter', 'down25PctQuarter', 'bullishReversalCount', 'dollarBOCount'].includes(c.field) ? 'primary-header' :
+                ['up4Percent', 'down4Percent', 'ratio5d', 'ratio10d', 'up25PctQuarter', 'down25PctQuarter', 'bullishReversalCount', 'dollarBOCount', 'strongStartCount', 'strongCloseUpCount', 'strongCloseUpRatio', 'strongCloseDownCount', 'strongCloseDownRatio'].includes(c.field) ? 'primary-header' :
                   ['up25PctMonth', 'down25PctMonth', 'up50PctMonth', 'down50PctMonth', 'up13Pct34d', 'down13Pct34d'].includes(c.field) ? 'secondary-header' :
                     'study-header' // Default to study-header for remaining
             }))}
@@ -629,6 +653,7 @@ const MarketBreadthTable = () => {
                   { field: 'strongCloseUpRatio' },
                   { field: 'strongCloseDownCount' },
                   { field: 'strongCloseDownRatio' },
+                  { field: 'strongStartCount' },
                   { field: 'up25PctQuarter' },
                   { field: 'down25PctQuarter' },
                 ],

@@ -413,8 +413,26 @@ const WatchList = ({
               .catch(() => { /* optionally handle errors */ });
           };
 
+          const isStrictStrongStart = Boolean(params.row.strictStrongStart);
+          const isStrongStart = Boolean(params.row.strongStart || isStrictStrongStart);
+
           return (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              {isStrongStart && (
+                <Tooltip title={isStrictStrongStart ? 'Strict Strong Start (Low ≥ Open)' : 'Strong Start (Low within 1% of Open)'} arrow>
+                  <Box
+                    component="span"
+                    sx={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      bgcolor: isStrictStrongStart ? '#16a34a' : '#4ade80',
+                      boxShadow: isStrictStrongStart ? '0 0 0 2px rgba(22, 163, 74, 0.22)' : 'none',
+                    }}
+                  />
+                </Tooltip>
+              )}
               <span style={{
                 fontSize: compact ? '0.75rem' : 'inherit',
                 fontWeight: compact ? 500 : 'inherit',
@@ -752,8 +770,26 @@ const WatchList = ({
               e.stopPropagation();
               navigator.clipboard.writeText(params.row.symbol);
             };
+            const isStrictStrongStart = Boolean(params.row.strictStrongStart);
+            const isStrongStart = Boolean(params.row.strongStart || isStrictStrongStart);
+
             return (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                {isStrongStart && (
+                  <Tooltip title={isStrictStrongStart ? 'Strict Strong Start (Low ≥ Open)' : 'Strong Start (Low within 1% of Open)'} arrow>
+                    <Box
+                      component="span"
+                      sx={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: '50%',
+                        flexShrink: 0,
+                        bgcolor: isStrictStrongStart ? '#16a34a' : '#4ade80',
+                        boxShadow: isStrictStrongStart ? '0 0 0 2px rgba(22, 163, 74, 0.22)' : 'none',
+                      }}
+                    />
+                  </Tooltip>
+                )}
                 <span style={{
                   fontSize: compact ? '0.75rem' : 'inherit',
                   fontWeight: compact ? 500 : 'inherit',
@@ -770,6 +806,9 @@ const WatchList = ({
             );
           };
 
+          const getRowByParam = (param) => param?.api?.getRow?.(param.id) || apiRef.current?.getRow?.(param?.id);
+          const getStrongStartRank = (row) => (row?.strictStrongStart ? 2 : row?.strongStart ? 1 : 0);
+
           return {
             field,
             headerName,
@@ -778,6 +817,12 @@ const WatchList = ({
             ...(renderCell && { renderCell }),
             ...(filterable !== undefined && { filterable }),
             ...(type && { type }),
+            sortComparator: (v1, v2, param1, param2) => {
+              const rank1 = getStrongStartRank(getRowByParam(param1));
+              const rank2 = getStrongStartRank(getRowByParam(param2));
+              if (rank1 !== rank2) return rank2 - rank1;
+              return String(v1 || '').localeCompare(String(v2 || ''));
+            },
           };
         }
 
