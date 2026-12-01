@@ -67,7 +67,7 @@ const WatchList = ({
   // Manage Position Drawer state
   const [manageDrawerOpen, setManageDrawerOpen] = useState(false);
   const [selectedHolding, setSelectedHolding] = useState(null);
-  const [manageTab, setManageTab] = useState(0); // 0: Modify SL, 1: Add (Buy), 2: Sell / Exit
+  const [manageTab, setManageTab] = useState(0); // 0: Modify SL, 1: Add (Buy), 2: Sell / Exit, 3: Note
 
   // Tab 0: SL inputs
   const [newSlPrice, setNewSlPrice] = useState('');
@@ -83,7 +83,10 @@ const WatchList = ({
   const [sellPrice, setSellPrice] = useState('');
   const [sellOrderType, setSellOrderType] = useState('MARKET'); // MARKET / LIMIT
 
-  const handleOpenManage = (row) => {
+  // Tab 3: Note input
+  const [noteInput, setNoteInput] = useState('');
+
+  const handleOpenManage = (row, initialTab = 0) => {
     setSelectedHolding(row);
     setNewSlPrice(row.sl || '');
 
@@ -96,7 +99,9 @@ const WatchList = ({
     setSellPrice(row.ltp || '');
     setSellOrderType('MARKET');
 
-    setManageTab(0); // Start on Modify SL tab by default
+    setNoteInput(row.note || '');
+
+    setManageTab(initialTab);
     setManageDrawerOpen(true);
   };
 
@@ -117,6 +122,28 @@ const WatchList = ({
         handleCloseManage();
       } else {
         setSnackbarMessage(`Failed to update Stop Loss: ${action.payload || "Unknown error"}`);
+        setSnackbarOpen(true);
+      }
+    } catch (err) {
+      setSnackbarMessage(`Error: ${err.message}`);
+      setSnackbarOpen(true);
+    }
+  };
+
+  const handleManageNoteSubmit = async (overrideNote) => {
+    try {
+      const finalNote = (overrideNote !== undefined ? overrideNote : noteInput).trim();
+      const action = await dispatch(updatePaperHoldingAsync({
+        symbol: selectedHolding.symbol,
+        note: finalNote
+      }));
+      if (updatePaperHoldingAsync.fulfilled.match(action)) {
+        setNoteInput(finalNote);
+        setSnackbarMessage(finalNote ? `Note saved for ${selectedHolding.symbol}` : `Note cleared for ${selectedHolding.symbol}`);
+        setSnackbarOpen(true);
+        handleCloseManage();
+      } else {
+        setSnackbarMessage(`Failed to save note: ${action.payload || "Unknown error"}`);
         setSnackbarOpen(true);
       }
     } catch (err) {
@@ -597,6 +624,64 @@ const WatchList = ({
         }
       },
       {
+        field: "note",
+        headerName: "Note",
+        width: 160,
+        sortable: false,
+        renderCell: (params) => {
+          const noteText = params.row.note || '';
+          return (
+            <Box
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenManage(params.row, 3);
+              }}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                height: '100%',
+                width: '100%',
+                cursor: 'pointer',
+              }}
+            >
+              {noteText ? (
+                <Tooltip title={noteText} arrow placement="top">
+                  <Box
+                    sx={{
+                      px: 1,
+                      py: 0.35,
+                      borderRadius: 1,
+                      bgcolor: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      fontSize: '0.75rem',
+                      color: '#334155',
+                      '&:hover': { bgcolor: '#f1f5f9', borderColor: '#cbd5e1' }
+                    }}
+                  >
+                    {noteText}
+                  </Box>
+                </Tooltip>
+              ) : (
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: '#94a3b8',
+                    fontSize: '0.72rem',
+                    '&:hover': { color: '#475569', textDecoration: 'underline' }
+                  }}
+                >
+                  + Add note
+                </Typography>
+              )}
+            </Box>
+          );
+        }
+      },
+      {
         field: "placeOrder",
         headerName: "Actions",
         width: 120,
@@ -859,6 +944,7 @@ const WatchList = ({
           <Tab label="Modify SL" />
           <Tab label="Buy More" />
           <Tab label="Sell / Exit" />
+          <Tab label={selectedHolding?.note ? "Note •" : "Note"} />
         </Tabs>
 
         {/* Tab 0: Modify SL */}
@@ -1227,6 +1313,64 @@ const WatchList = ({
               }}
             >
               Place Sell Order
+            </Button>
+          </Box>
+        )}
+
+        {/* Tab 3: Note */}
+        {manageTab === 3 && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, flexGrow: 1 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  Position Note / Thoughts
+                </Typography>
+                {selectedHolding?.note && (
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={() => handleManageNoteSubmit('')}
+                    sx={{ textTransform: 'none', fontSize: '0.75rem', py: 0, minWidth: 0 }}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </Box>
+              <TextField
+                multiline
+                minRows={5}
+                maxRows={10}
+                fullWidth
+                placeholder="Write your thoughts, thesis, entry reason, or exit plan for this holding..."
+                value={noteInput}
+                onChange={(e) => setNoteInput(e.target.value)}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    fontSize: '0.85rem',
+                    bgcolor: '#fafafa',
+                  }
+                }}
+              />
+              <Typography variant="caption" color="text.secondary">
+                Visible in both your Holdings page and Home page holdings table.
+              </Typography>
+            </Box>
+
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => handleManageNoteSubmit()}
+              sx={{
+                mt: 'auto',
+                py: 1.2,
+                fontWeight: 600,
+                textTransform: 'none',
+                bgcolor: '#000 !important',
+                color: '#fff !important',
+                '&:hover': { bgcolor: '#222 !important' }
+              }}
+            >
+              Save Note
             </Button>
           </Box>
         )}

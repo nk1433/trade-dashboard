@@ -58,21 +58,24 @@ export const fetchPaperTradesAsync = createAsyncThunk(
     }
 );
 
-// Update a specific holding (e.g. SL)
+// Update a specific holding (e.g. SL or note)
 export const updatePaperHoldingAsync = createAsyncThunk(
     'paperTrade/updatePaperHolding',
-    async ({ symbol, sl }, { rejectWithValue }) => {
+    async ({ symbol, sl, note }, { rejectWithValue }) => {
         try {
             const userStr = localStorage.getItem('user');
             if (!userStr) throw new Error('User not found');
             const user = JSON.parse(userStr);
 
             const token = localStorage.getItem('token');
-            const response = await axios.put(`${BACKEND_URL}/api/paper-trade/holdings`, {
+            const payload = {
                 userId: user.id || user._id,
                 symbol,
-                sl
-            }, {
+            };
+            if (sl !== undefined) payload.sl = sl;
+            if (note !== undefined) payload.note = note;
+
+            const response = await axios.put(`${BACKEND_URL}/api/paper-trade/holdings`, payload, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return response.data.data; // Returns portfolio
