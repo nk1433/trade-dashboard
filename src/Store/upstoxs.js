@@ -719,6 +719,8 @@ const orders = createSlice({
                                 : 0;
                         const avgVol21d = Number(stat.avgVolume21d) || 0;
                         const relativeVolumePercentage = avgVol21d > 0 ? (vol / avgVol21d) * 100 : 0;
+                        const strongStart = open > 0 && low >= open * 0.99;
+                        const strictStrongStart = open > 0 && low >= open;
 
                         state.orderMetrics[ik] = {
                             ...(existing || {}),
@@ -740,6 +742,8 @@ const orders = createSlice({
                             barClosingStrength: Math.round(barClosingStrength),
                             relativeVolumePercentage: relativeVolumePercentage.toFixed(2),
                             isUpDay,
+                            strongStart,
+                            strictStrongStart,
                             trendIntensity: existing?.trendIntensity ?? (parseFloat(stat.trendIntensity) || 0),
                             isFallback: true,
                         };

@@ -9,8 +9,9 @@ export const fetchMarketBreadth = createAsyncThunk(
     const env = import.meta.env.VITE_ENV;
     const baseUrl = env === 'DEV' ? 'http://localhost:3015' : import.meta.env.VITE_PROD_HOST;
     const token = localStorage.getItem('token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const response = await axios.get(`${baseUrl}/market-breadth`, {
-      headers: { Authorization: `Bearer ${token}` }
+      headers
     });
     return response.data.data || [];
   }

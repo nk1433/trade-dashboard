@@ -1,7 +1,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import Navbar from './Components/molicules/Navbar';
 import UpstoxSettings from './Components/UpstoxSettings';
 import UpstoxCallback from './Components/UpstoxCallback';
@@ -260,13 +260,17 @@ const App = () => {
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
 
+      {/* Public MM Route (renders with Navbar if logged in, standalone if public) */}
+      <Route element={localStorage.getItem('token') ? <Navbar /> : <Outlet />}>
+        <Route path="/market-breadth" element={<MarketBreadthTable />} />
+      </Route>
+
       {/* Protected Routes wrapped in Navbar (Layout) */}
       <Route element={<ProtectedRoute><Navbar /></ProtectedRoute>}>
         <Route path="/" element={<><HolidayBanner /><MarketStatusToast /><Home /></>} />
         <Route path="/upstox-settings" element={<UpstoxSettings />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/redirect" element={<Redirect />} />
-        <Route path="/market-breadth" element={<MarketBreadthTable />} />
         <Route path="/worm" element={<MarketHighLowWormChart />} />
         <Route path="/holdings" element={<HoldingsWrapper />} />
         <Route path="/scans" element={<Scans />} />
