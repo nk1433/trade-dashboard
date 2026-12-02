@@ -106,9 +106,9 @@ const Login = () => {
                     >
                         Sign In
                     </Button>
-                    <Link to="/signup" variant="body2" style={{ color: 'black', textDecoration: 'none' }}>
+                    {/* <Link to="/signup" variant="body2" style={{ color: 'black', textDecoration: 'none' }}>
                         {"Don't have an account? Sign Up"}
-                    </Link>
+                    </Link> */}
                 </Box>
             </Paper>
         </Container>
