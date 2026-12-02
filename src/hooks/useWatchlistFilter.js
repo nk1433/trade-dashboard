@@ -68,6 +68,12 @@ export const useWatchlistFilter = () => {
     flaggedStocks,
     customLists
   }));
+  const isDirtyRef = useRef(localStorage.getItem('watchlistDirty') === 'true');
+
+  const markDirty = useCallback(() => {
+    isDirtyRef.current = true;
+    localStorage.setItem('watchlistDirty', 'true');
+  }, []);
 
   // 1. Fetch Settings from Backend on Mount
   useEffect(() => {
@@ -85,29 +91,22 @@ export const useWatchlistFilter = () => {
           const backendFlags = settings.flaggedStocks || {};
 
           const { flaggedStocks: _, customLists: backendCustomLists, ...others } = settings;
-          
-          setFlaggedStocks(prevFlags => {
-            const newFlags = { ...prevFlags, ...backendFlags };
-            
-            setCustomLists(prevLists => {
-              const newLists = backendCustomLists || prevLists;
-              
-              setOtherSettings(prevOthers => {
-                const newOthers = others;
-                
-                lastSyncedRef.current = JSON.stringify({
-                  ...newOthers,
-                  flaggedStocks: newFlags,
-                  customLists: newLists
-                });
-                
-                return newOthers;
-              });
-              
-              return newLists;
-            });
-            
-            return newFlags;
+
+          // If local changes are still pending sync, keep local state so cleared/edited lists are not resurrected
+          if (isDirtyRef.current || localStorage.getItem('watchlistDirty') === 'true') {
+            setOtherSettings(others);
+            return;
+          }
+
+          setFlaggedStocks(backendFlags);
+          const nextLists = backendCustomLists || [];
+          setCustomLists(nextLists);
+          setOtherSettings(others);
+
+          lastSyncedRef.current = JSON.stringify({
+            ...others,
+            flaggedStocks: backendFlags,
+            customLists: nextLists
           });
         }
       } catch (error) {
@@ -181,8 +180,12 @@ export const useWatchlistFilter = () => {
 
   // Listen for sync events from other instances
   useEffect(() => {
-    const handleFlagsUpdated = (e) => setFlaggedStocks(e.detail);
-    const handleCustomListsUpdated = (e) => setCustomLists(e.detail);
+    const handleFlagsUpdated = (e) => {
+      setFlaggedStocks(prev => (JSON.stringify(prev) === JSON.stringify(e.detail) ? prev : e.detail));
+    };
+    const handleCustomListsUpdated = (e) => {
+      setCustomLists(prev => (JSON.stringify(prev) === JSON.stringify(e.detail) ? prev : e.detail));
+    };
 
     window.addEventListener('FLAGS_UPDATED_EVENT', handleFlagsUpdated);
     window.addEventListener('CUSTOM_LISTS_UPDATED_EVENT', handleCustomListsUpdated);
@@ -193,7 +196,7 @@ export const useWatchlistFilter = () => {
     };
   }, []);
 
-  // 3. Debounced Sync to Backend
+  // 3. Fast Debounced Sync to Backend (flushes immediately if unmounted while dirty)
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -205,16 +208,21 @@ export const useWatchlistFilter = () => {
     };
 
     const payloadStr = JSON.stringify(payload);
-    if (lastSyncedRef.current === payloadStr) {
+    if (lastSyncedRef.current === payloadStr && !isDirtyRef.current) {
       return;
     }
 
+    let synced = false;
     const syncToBackend = async () => {
+      if (synced) return;
+      synced = true;
       try {
         await axios.post(`${BACKEND_URL}/settings`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
         lastSyncedRef.current = payloadStr;
+        isDirtyRef.current = false;
+        localStorage.removeItem('watchlistDirty');
       } catch (error) {
         console.error("Failed to sync watchlist settings", error);
       }
@@ -222,9 +230,14 @@ export const useWatchlistFilter = () => {
 
     const timer = setTimeout(() => {
       syncToBackend();
-    }, 5000); // 5 seconds debounce
+    }, 400);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (!synced && isDirtyRef.current) {
+        syncToBackend();
+      }
+    };
   }, [flaggedStocks, customLists, otherSettings]);
 
   // 4. Listen for External Flag Toggle Events (e.g. from IndustryVolumeShockers)
@@ -232,6 +245,7 @@ export const useWatchlistFilter = () => {
     const handleToggleFlagEvent = (event) => {
       const { symbol, color } = event.detail;
       if (symbol) {
+        markDirty();
         setFlaggedStocks(prev => {
           const next = { ...prev };
           const currentFlags = Array.isArray(prev[symbol]) ? prev[symbol] : (prev[symbol] ? [prev[symbol]] : []);
@@ -296,6 +310,7 @@ export const useWatchlistFilter = () => {
   }, []);
 
   const toggleFlag = useCallback((symbol, color) => {
+    markDirty();
     setFlaggedStocks(prev => {
       const next = { ...prev };
       const currentFlags = Array.isArray(prev[symbol]) ? prev[symbol] : (prev[symbol] ? [prev[symbol]] : []);
@@ -314,9 +329,10 @@ export const useWatchlistFilter = () => {
       }
       return next;
     });
-  }, []);
+  }, [markDirty]);
 
   const addSymbolsToWatchlist = useCallback((symbols, listName) => {
+    markDirty();
     setFlaggedStocks(prev => {
       const next = { ...prev };
       symbols.forEach(symbol => {
@@ -327,17 +343,19 @@ export const useWatchlistFilter = () => {
       });
       return next;
     });
-  }, []);
+  }, [markDirty]);
 
   const createCustomList = useCallback((name) => {
     if (!name || name.trim() === '') return;
     const trimmed = name.trim();
     if (!customLists.includes(trimmed)) {
+      markDirty();
       setCustomLists(prev => [...prev, trimmed]);
     }
-  }, [customLists]);
+  }, [customLists, markDirty]);
 
   const deleteCustomList = useCallback((name) => {
+    markDirty();
     setCustomLists(prev => prev.filter(n => n !== name));
     setFlaggedStocks(prev => {
       const next = { ...prev };
@@ -477,6 +495,7 @@ export const useWatchlistFilter = () => {
   }, [orderMetrics, bullishBurst, bearishBurst, bullishSLTB, bearishSLTB, bullishAnts, dollar, bearishDollar, newHighs, bullishReversal, holdings, flagCounts, customLists]);
 
   const clearFlaggedList = useCallback((color) => {
+    markDirty();
     setFlaggedStocks(prev => {
       const next = { ...prev };
       Object.keys(next).forEach((symbol) => {
@@ -489,7 +508,7 @@ export const useWatchlistFilter = () => {
       });
       return next;
     });
-  }, []);
+  }, [markDirty]);
 
   return {
     selectedIndex,
