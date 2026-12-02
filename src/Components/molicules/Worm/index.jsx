@@ -41,6 +41,7 @@ export default function MarketHighLowWormChart() {
     const timePoints = useMemo(() => seriesData.map(pt => pt.time), [seriesData]);
     const newHighSeries = useMemo(() => seriesData.map(pt => pt.newHighs), [seriesData]);
     const newLowSeries = useMemo(() => seriesData.map(pt => pt.newLows), [seriesData]);
+    const strongStartSeries = useMemo(() => seriesData.map(pt => pt.strongStartCount || 0), [seriesData]);
 
     // Memoize series for charts
     const turnoverSeries = useMemo(() => seriesData.map(pt => (pt.turnover / 10000000).toFixed(2)), [seriesData]);
@@ -49,6 +50,7 @@ export default function MarketHighLowWormChart() {
 
     const latestHighs = seriesData.length > 0 ? seriesData[seriesData.length - 1].newHighs : 0;
     const latestLows = seriesData.length > 0 ? seriesData[seriesData.length - 1].newLows : 0;
+    const latestStrongStart = seriesData.length > 0 ? (seriesData[seriesData.length - 1].strongStartCount || 0) : 0;
 
     const latestTotal = seriesData.length > 0 ? seriesData[seriesData.length - 1].turnover : 0;
     const latestUp = seriesData.length > 0 ? seriesData[seriesData.length - 1].upTurnover : 0;
@@ -156,6 +158,13 @@ export default function MarketHighLowWormChart() {
                             <Box sx={{ height: 6, width: '100%', bgcolor: '#eee', borderRadius: 3, overflow: 'hidden', display: 'flex' }}>
                                 <Box sx={{ width: `${highRatio}%`, bgcolor: '#000', transition: 'width 0.5s ease' }} />
                             </Box>
+                        </Box>
+
+                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2 }}>
+                            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#16a34a' }} />
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', letterSpacing: 0.5 }}>
+                                STRONG START: {latestStrongStart}
+                            </Typography>
                         </Box>
                     </Box>
 
@@ -272,6 +281,14 @@ export default function MarketHighLowWormChart() {
                                             curve: "monotoneX",
                                             color: "#e0e0e0", // Light Gray for contrast
                                             area: true,
+                                            showMark: false,
+                                            width: 2,
+                                        },
+                                        {
+                                            label: "Strong Start",
+                                            data: strongStartSeries,
+                                            curve: "monotoneX",
+                                            color: "#16a34a",
                                             showMark: false,
                                             width: 2,
                                         },

@@ -3,6 +3,7 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
 
   let newHighCount = 0;
   let newLowCount = 0;
+  let strongStartCount = 0;
   let totalTurnover = 0;
   let upTurnover = 0;
   let downTurnover = 0;
@@ -22,6 +23,7 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
       activeCount++;
       if (ltp === high) newHighCount++;
       if (ltp === low) newLowCount++;
+      if (open > 0 && low >= open * 0.99) strongStartCount++;
 
       const turnover = ltp * vol;
       totalTurnover += turnover;
@@ -41,6 +43,7 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
     }),
     newHighs: newHighCount,
     newLows: newLowCount,
+    strongStartCount,
     turnover: totalTurnover,
     upTurnover,
     downTurnover,
