@@ -101,6 +101,12 @@ const BEHAVIOR_QUESTIONS = [
     question: 'Have I already studied All Symbols (sectors + price action), split Bullish Working WL vs. Red List (Ants/SLTB/$), and trimmed to an actionable strike list for instant execution?',
     placeholder: 'e.g., Working WL: 6 sector leaders | Red List (Ants/SLTB/$): 5 names — ready to click Buy on BO...'
   },
+  {
+    key: 'tightnessStructureCheck',
+    label: '13. Tightness Structure Check (Uptrend Base vs. Counter-Rally Trap)',
+    question: 'Is this tightness forming at highs in an uptrend, or is it exhausted counter-rally tightness inside a pullback/downtrend (shorting setup / squat trap even on a Fresh Burst MM day)?',
+    placeholder: 'e.g., Clean uptrend base near highs (valid) / Counter-rally tightness in pullback (AVOID LONG)...'
+  },
 ];
 
 const DEFAULT_REALIZATIONS = [
@@ -152,9 +158,15 @@ const DEFAULT_REALIZATIONS = [
     tag: 'Scan Paralysis',
     text: 'Live-analyzing random scan popups causes buy paralysis and makes me misjudge my existing positions. Pre-build Bullish Working WL + Red List (Ants/SLTB/$) from All Symbols beforehand so I only execute on the BO.'
   },
+  {
+    id: 'r9',
+    date: '2026-12-05',
+    tag: 'Price Action Trap',
+    text: 'FIEMIND trap: In an MM Fresh Burst mindset, I got lured into sizing big by tightness. I missed that the stock was already in a pullback, formed an exhausted counter-rally that squatted, and dropped -4.5%. Counter-rally tightness in a pullback is a shorting setup, not a long BO.'
+  },
 ];
 
-const REALIZATION_TAGS = ['BO Trap', 'Sizing Trap', '3-5D Cycle', 'Opening Bell', 'Leader Study', 'Macro / News', 'Intraday / TPO', 'Scan Paralysis', 'General'];
+const REALIZATION_TAGS = ['BO Trap', 'Price Action Trap', 'Sizing Trap', '3-5D Cycle', 'Opening Bell', 'Leader Study', 'Macro / News', 'Intraday / TPO', 'Scan Paralysis', 'General'];
 
 const SWING_AGE_OPTIONS = [
   'Day 1-2 (Fresh Thrust)',
@@ -217,6 +229,10 @@ const TAPE_RULES = [
     title: '8. Pre-Trimmed Strike List (No Live Paralysis or Position Doubt)',
     text: 'Build Bullish Working WL and Red List (Ants/SLTB/$) from All Symbols beforehand, then trim to actionable scripts. Never judge existing positions by noisy aggressive scan popups — execute cleanly when your pre-vetted BO triggers.',
   },
+  {
+    title: '9. Tightness ≠ Bullish (Check Counter-Rally Structure)',
+    text: 'Never get lured into bigger size by tightness alone, even on an MM Fresh Burst day. Verify whether tightness is at highs in an uptrend or an exhausted counter-rally inside a pullback (which is a shorting setup / squat trap).',
+  },
 ];
 
 const ROUTINE_PHASES = [
@@ -268,6 +284,7 @@ const EXECUTE_NOGO_RULES = [
   'Day 3–5+ Extended Thrust where fresh BOs are squatting/failing (never press fresh Day-1 BOs here).',
   'Major unpriced Macro/Policy Catalyst (RBI repo rate, Fed, CPI, Budget) creating sudden negative open or shock.',
   'Isolated single-stock scan popup with weak sector, breached Open, or FOMO after small early wins (oversizing trap).',
+  'Tightness formed after an exhausted counter-rally inside a pullback/downtrend (bear flag / FIEMIND trap — even on a bullish MM Fresh Burst day).',
 ];
 
 const SectionContainer = ({ title, children }) => (
@@ -323,7 +340,7 @@ const INSIGHT_FIELDS = [
   },
   {
     group: '5. Behavior Audit', fields: [
-      { key: 'behaviorAudit', label: 'Daily Trap & Behavior Questions (12)' },
+      { key: 'behaviorAudit', label: 'Daily Trap & Behavior Questions (13)' },
     ]
   }
 ];
