@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Typography, Paper, TextField, Button, Grid, IconButton, Collapse, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
+import { Box, Typography, Paper, TextField, Button, Grid, IconButton, Collapse, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import EditIcon from '@mui/icons-material/Edit';
@@ -9,6 +9,10 @@ import axios from 'axios';
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000/api';
 
 const initialFormState = {
+  swingAge: '',
+  strengthSource: '',
+  allowedEntries: '',
+  maxSizeCap: '',
   bias: '',
   exploitPlan: '',
   alternativePlan: '',
@@ -20,8 +24,162 @@ const initialFormState = {
   winningCharacteristics: '',
   setupWorked: '',
   setupDidntWork: '',
-  notes: ''
+  notes: '',
+  behaviorChecks: {}
 };
+
+const BEHAVIOR_QUESTIONS = [
+  {
+    key: 'leaderCheck',
+    label: '1. Market Leader Identification (Against-Squat Leaders)',
+    question: 'Which stocks held Strong Start (Low ≥ Open × 0.99) + TI > 1.05 and defied recent squatted/weak days?',
+    placeholder: 'e.g., List leaders showing relative strength vs. market squat...'
+  },
+  {
+    key: 'freshVsExtended',
+    label: '2. Fresh Strength vs. Extended Strength (4% BO Trap)',
+    question: 'Are today\'s 4% BOs and Strong Starts coming from FRESH bases, or already-extended stocks?',
+    placeholder: 'e.g., Mostly extended names moving; very few fresh Day-1 bases...'
+  },
+  {
+    key: 'threeToFiveDayCycle',
+    label: '3. 3–5 Day Cycle & Fresh vs. Trend Divergence',
+    question: 'After 3–5 up days, are fresh BOs weakening/squatting while established TI > 1.05 trends hold up?',
+    placeholder: 'e.g., Day 4 of swing — fresh BOs squatting, TI > 1.05 leaders unaffected...'
+  },
+  {
+    key: 'followThroughCheck',
+    label: '4. Right Day & Follow-Through to Breakeven',
+    question: 'Did breakouts from the last 2–3 days follow through enough to move Stop Loss to Breakeven?',
+    placeholder: 'e.g., Yes, past 2 days BOs at breakeven / No, prior BOs stopped out...'
+  },
+  {
+    key: 'openingBellTpo',
+    label: '5. Opening Bell / TPO Timing vs. Quick-Money Lure',
+    question: 'Are opening-bell Strong Starts (9:15–9:45) holding above Open/VWAP, or are early pops trapping buyers?',
+    placeholder: 'e.g., Opening bell fades happening — wait for Subtile/confirmation...'
+  },
+  {
+    key: 'fiveDaySectorStudy',
+    label: '6. 5%–8% Up (5D) Sector & Continuation Study',
+    question: 'Which 1–2 sectors are clustering in the 5%–8% Up (5D) scan, and which leaders are tightening for a 2nd entry?',
+    placeholder: 'e.g., Pharma & Capital Goods leading 5D scan; MANKIND holding tight...'
+  },
+  {
+    key: 'isolationTrapCheck',
+    label: '7. Scan Isolation Check (3-Second Filter)',
+    question: 'When scripts pop on the scan, are their sector peers moving together or are they isolated traps?',
+    placeholder: 'e.g., Sector cluster present / Isolated single-stock spikes...'
+  },
+  {
+    key: 'sizeConvictionCheck',
+    label: '8. Position Size vs. Conviction Alignment',
+    question: 'Does my planned size match today\'s regime & leader quality, or am I sizing higher after small wins / FOMO?',
+    placeholder: 'e.g., Pilot/Half size only today — save full size for D1-D2 fresh thrust...'
+  },
+  {
+    key: 'macroNewsCheck',
+    label: '9. Major Market News & Catalyst Check (Pre / Intraday / Post)',
+    question: 'Are there any major macro/policy catalysts today or upcoming (RBI repo rate, Fed, CPI, Budget, major index news) pre-market, intraday, or post-market that can override tight-day expectations?',
+    placeholder: 'e.g., RBI repo rate decision at 10:00 AM — avoid anticipating a calm tight day or oversizing before policy news...'
+  },
+];
+
+const DEFAULT_REALIZATIONS = [
+  {
+    id: 'r1',
+    date: '2026-12-01',
+    tag: 'Sizing Trap',
+    text: 'Most of my successful trades were taken on small size, and later I sized higher on weaker days and got stopped out. Size must follow regime & leader quality, not excitement after small wins.'
+  },
+  {
+    id: 'r2',
+    date: '2026-12-01',
+    tag: '4% BO Blind Spot',
+    text: 'Looking at consecutive 4% BO & Strong Start days alone fools me — it does not tell whether strength is coming from fresh stocks or stocks that already moved.'
+  },
+  {
+    id: 'r3',
+    date: '2026-12-02',
+    tag: '3-5D Cycle',
+    text: 'Market moves in 3–5 day up thrusts, then fresh BOs become weak and stop expanding while stocks already in a good trend stay unaffected. Do not get trapped buying fresh BOs on Day 3–5+.'
+  },
+  {
+    id: 'r4',
+    date: '2026-12-02',
+    tag: 'BO & Opening Bell Trap',
+    text: 'Trading BOs requires quick evaluation in seconds — the lure of quick money at the opening bell is the biggest trap if I have not studied what worked vs. got squatted over prior days.'
+  },
+  {
+    id: 'r5',
+    date: '2026-12-02',
+    tag: '5D Leader Study',
+    text: 'Missing the 5%–8% up in 5D leader study costs me secondary continuation entries and hides which sector price action is actually leading.'
+  },
+  {
+    id: 'r6',
+    date: '2026-12-04',
+    tag: 'Macro / News',
+    text: 'After 6 days of MB, I anticipated a tight day, but the market opened very negative on RBI repo rate announcement news and sentiment flipped negative. Always check major market news pre-market, intraday, and post-market so macro events do not blindside technical expectations.'
+  },
+];
+
+const REALIZATION_TAGS = ['BO Trap', 'Sizing Trap', '3-5D Cycle', 'Opening Bell', 'Leader Study', 'Macro / News', 'General'];
+
+const SWING_AGE_OPTIONS = [
+  'Day 1-2 (Fresh Thrust)',
+  'Day 3-5 (Extended Warning)',
+  'Pullback / Squat',
+  'Bear / Chop',
+];
+
+const STRENGTH_SOURCE_OPTIONS = [
+  'Fresh BOs Expanding',
+  'Established Trends Only (TI > 1.05)',
+  'Isolated / Trap',
+  'Broad Selling',
+];
+
+const ALLOWED_ENTRIES_OPTIONS = [
+  'Fresh BOs + Opening Bell',
+  'TI > 1.05 Continuation Only',
+  'Half Size / Tight Stops',
+  'No New Trades',
+];
+
+const MAX_SIZE_OPTIONS = [
+  'Full Size',
+  'Half Size',
+  'Pilot Only',
+  'Cash',
+];
+
+const TAPE_RULES = [
+  {
+    title: '1. The 3–5 Day Thrust Cycle',
+    text: 'After 3–5 consecutive up days (D3+), fresh BOs dry up or squat. Protect existing trend winners and stop pressing fresh Day-1 breakouts.',
+  },
+  {
+    title: '2. Fresh vs. Established Divergence',
+    text: 'When Up ≥ 4% & Strong Close % cool down while Up 25% (Qtr/M) & TI > 1.05 leaders hold steady, the market is rotating into existing trends — do not chase new untested bases.',
+  },
+  {
+    title: '3. Against-the-Squat Leaders',
+    text: 'True leaders hold Strong Start (Low ≥ Open × 0.99) and finish strong on days when most breakouts squat.',
+  },
+  {
+    title: '4. 5%–8% Up (5D) Continuation',
+    text: 'Study the 5D momentum scan for sector clustering and tight continuation entries instead of isolated scan spikes.',
+  },
+  {
+    title: '5. Size Follows Regime, Not Excitement',
+    text: 'Deploy full size only on D1–D2 fresh thrusts with sector support — never after small early wins during Day 3–5 extended chop.',
+  },
+  {
+    title: '6. Major Market News & Catalyst Awareness (Pre / Intraday / Post)',
+    text: 'Never read MB or expect a tight consolidation day in isolation. Always check RBI repo rate, Fed/CPI, Budget, and major policy/index news pre-market, during market hours, and post-market — macro shocks override technical expectations.',
+  },
+];
 
 const SectionContainer = ({ title, children }) => (
   <Box sx={{ mb: 3, p: 2.5, border: '1px solid #e0e0e0', borderRadius: 2, bgcolor: '#fafafa' }}>
@@ -73,6 +231,11 @@ const INSIGHT_FIELDS = [
       { key: 'setupDidntWork', label: 'Setup which didn\'t work' },
       { key: 'notes', label: 'Additional Notes' },
     ]
+  },
+  {
+    group: '5. Behavior Audit', fields: [
+      { key: 'behaviorAudit', label: 'Daily Trap & Behavior Questions (9)' },
+    ]
   }
 ];
 
@@ -81,15 +244,87 @@ const SAInsights = () => {
   const [formData, setFormData] = useState(initialFormState);
   const [isEditing, setIsEditing] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState(null);
-  const [activeField, setActiveField] = useState('whatHappening');
+  const [activeField, setActiveField] = useState('behaviorAudit');
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [showRules, setShowRules] = useState(true);
+  const [showRealizations, setShowRealizations] = useState(true);
+  const [realizations, setRealizations] = useState(() => {
+    try {
+      const saved = localStorage.getItem('tapeRealizations');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // fallback
+    }
+    return DEFAULT_REALIZATIONS;
+  });
+  const [newRealizationText, setNewRealizationText] = useState('');
+  const [newRealizationTag, setNewRealizationTag] = useState('BO Trap');
 
   const todayDate = new Date().toISOString().split('T')[0];
   const [currentDate, setCurrentDate] = useState(todayDate);
 
   useEffect(() => {
     fetchInsights();
+    fetchRealizations();
   }, []);
+
+  const fetchRealizations = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      const resp = await axios.get(`${BACKEND_URL}/settings`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const backendList = resp.data?.data?.tapeRealizations;
+      if (Array.isArray(backendList) && backendList.length > 0) {
+        setRealizations(backendList);
+        localStorage.setItem('tapeRealizations', JSON.stringify(backendList));
+      }
+    } catch {
+      // keep local fallback
+    }
+  };
+
+  const syncRealizations = async (nextList) => {
+    setRealizations(nextList);
+    localStorage.setItem('tapeRealizations', JSON.stringify(nextList));
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      const resp = await axios.get(`${BACKEND_URL}/settings`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const existing = resp.data?.data || {};
+      await axios.post(`${BACKEND_URL}/settings`, {
+        ...existing,
+        tapeRealizations: nextList
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch (err) {
+      console.warn('Failed to sync tape realizations:', err.message);
+    }
+  };
+
+  const handleAddRealization = () => {
+    const trimmed = newRealizationText.trim();
+    if (!trimmed) return;
+    const item = {
+      id: `r_${Date.now()}`,
+      date: todayDate,
+      tag: newRealizationTag,
+      text: trimmed,
+    };
+    syncRealizations([item, ...realizations]);
+    setNewRealizationText('');
+  };
+
+  const handleDeleteRealization = (id) => {
+    syncRealizations(realizations.filter((r) => r.id !== id));
+  };
 
   const fetchInsights = async () => {
     try {
@@ -108,6 +343,16 @@ const SAInsights = () => {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleBehaviorAnswerChange = (qKey, value) => {
+    setFormData(prev => ({
+      ...prev,
+      behaviorChecks: {
+        ...(prev.behaviorChecks || {}),
+        [qKey]: value,
+      },
+    }));
   };
 
   const handleSubmit = async () => {
@@ -143,6 +388,10 @@ const SAInsights = () => {
 
   const handleEdit = (insight) => {
     setFormData({
+      swingAge: insight.swingAge || '',
+      strengthSource: insight.strengthSource || '',
+      allowedEntries: insight.allowedEntries || '',
+      maxSizeCap: insight.maxSizeCap || '',
       bias: insight.bias || '',
       exploitPlan: insight.exploitPlan || '',
       alternativePlan: insight.alternativePlan || '',
@@ -154,11 +403,12 @@ const SAInsights = () => {
       winningCharacteristics: insight.winningCharacteristics || '',
       setupWorked: insight.setupWorked || '',
       setupDidntWork: insight.setupDidntWork || '',
-      notes: insight.notes || ''
+      notes: insight.notes || '',
+      behaviorChecks: insight.behaviorChecks || {}
     });
     setCurrentDate(insight.date);
     setIsEditing(true);
-    setActiveField('whatHappening');
+    setActiveField('behaviorAudit');
     setIsPreviewMode(false);
     // scroll to top
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
@@ -168,7 +418,7 @@ const SAInsights = () => {
     setFormData(initialFormState);
     setCurrentDate(todayDate);
     setIsEditing(true);
-    setActiveField('whatHappening');
+    setActiveField('behaviorAudit');
     setIsPreviewMode(false);
   };
 
@@ -178,6 +428,120 @@ const SAInsights = () => {
 
   return (
     <Box sx={{ mt: 4 }}>
+      {/* Pinned Tape Rules (Read Daily) */}
+      <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #0f172a', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', mb: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: showRules ? 2 : 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a' }}>
+              My Tape Rules &amp; Cycle Observations (Read Daily)
+            </Typography>
+            <Chip label="Morning Readout" size="small" sx={{ bgcolor: '#f1f5f9', color: '#334155', fontWeight: 600, fontSize: '0.7rem', height: 22 }} />
+          </Box>
+          <IconButton size="small" onClick={() => setShowRules((prev) => !prev)}>
+            {showRules ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+          </IconButton>
+        </Box>
+        <Collapse in={showRules}>
+          <Grid container spacing={1.5}>
+            {TAPE_RULES.map((rule) => (
+              <Grid item xs={12} md={6} key={rule.title}>
+                <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: '#f8fafc', border: '1px solid #e2e8f0', height: '100%' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a', fontSize: '0.82rem', mb: 0.5 }}>
+                    {rule.title}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: '#475569', fontSize: '0.78rem', lineHeight: 1.45 }}>
+                    {rule.text}
+                  </Typography>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </Collapse>
+      </Paper>
+
+      {/* Self-Realizations & Market Traps (Raw Notes Journal) */}
+      <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #b45309', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', mb: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: showRealizations ? 2 : 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a' }}>
+              Self-Realizations &amp; How the Market Trapped Me (Raw Thoughts)
+            </Typography>
+            <Chip label={`${realizations.length} Notes`} size="small" sx={{ bgcolor: '#fffbeb', color: '#b45309', fontWeight: 600, fontSize: '0.7rem', height: 22 }} />
+          </Box>
+          <IconButton size="small" onClick={() => setShowRealizations((prev) => !prev)}>
+            {showRealizations ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+          </IconButton>
+        </Box>
+        <Collapse in={showRealizations}>
+          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, mb: 2.5 }}>
+            <FormControl size="small" sx={{ minWidth: 150 }}>
+              <InputLabel>Tag</InputLabel>
+              <Select
+                value={newRealizationTag}
+                label="Tag"
+                onChange={(e) => setNewRealizationTag(e.target.value)}
+              >
+                {REALIZATION_TAGS.map((t) => (
+                  <MenuItem key={t} value={t}>{t}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <TextField
+              fullWidth
+              size="small"
+              multiline
+              maxRows={3}
+              placeholder="Write down a raw realization or how the market trapped you today (to re-read daily)..."
+              value={newRealizationText}
+              onChange={(e) => setNewRealizationText(e.target.value)}
+            />
+            <Button
+              variant="contained"
+              onClick={handleAddRealization}
+              disabled={!newRealizationText.trim()}
+              sx={{ bgcolor: '#0f172a', color: '#fff', '&:hover': { bgcolor: '#000' }, textTransform: 'none', px: 2.5, whiteSpace: 'nowrap', height: 40 }}
+            >
+              Record Thought
+            </Button>
+          </Box>
+
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, maxHeight: 340, overflowY: 'auto', pr: 0.5 }}>
+            {realizations.map((item) => (
+              <Box
+                key={item.id}
+                sx={{
+                  p: 1.75,
+                  borderRadius: 1.5,
+                  bgcolor: '#fffcf5',
+                  border: '1px solid #fde68a',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: 1.5,
+                }}
+              >
+                <Box sx={{ flex: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                    <Chip label={item.tag || 'General'} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 700, bgcolor: '#fef3c7', color: '#92400e' }} />
+                    {item.date && (
+                      <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.72rem' }}>
+                        {item.date}
+                      </Typography>
+                    )}
+                  </Box>
+                  <Typography variant="body2" sx={{ color: '#1e293b', fontSize: '0.84rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                    {item.text}
+                  </Typography>
+                </Box>
+                <IconButton size="small" onClick={() => handleDeleteRealization(item.id)} sx={{ color: '#94a3b8', '&:hover': { color: '#dc2626' } }}>
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Box>
+            ))}
+          </Box>
+        </Collapse>
+      </Paper>
+
       <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #333', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', mb: 4 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
           <Typography variant="h6" sx={{ fontWeight: 600, color: '#333' }}>
@@ -241,6 +605,79 @@ const SAInsights = () => {
               </Box>
             </Box>
 
+            {/* 4 Quick Morning Readout Selectors */}
+            <Box sx={{ mb: 3, p: 2, bgcolor: '#fff', borderRadius: 1.5, border: '1px solid #e2e8f0' }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6, display: 'block', mb: 1.5 }}>
+                Morning Regime &amp; Cycle Readout (Quick Select)
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={6} md={3}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Swing / Thrust Age</InputLabel>
+                    <Select
+                      name="swingAge"
+                      value={formData.swingAge}
+                      label="Swing / Thrust Age"
+                      onChange={handleInputChange}
+                    >
+                      <MenuItem value=""><em>None</em></MenuItem>
+                      {SWING_AGE_OPTIONS.map((opt) => (
+                        <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Where Strength Lives</InputLabel>
+                    <Select
+                      name="strengthSource"
+                      value={formData.strengthSource}
+                      label="Where Strength Lives"
+                      onChange={handleInputChange}
+                    >
+                      <MenuItem value=""><em>None</em></MenuItem>
+                      {STRENGTH_SOURCE_OPTIONS.map((opt) => (
+                        <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Allowed Entries</InputLabel>
+                    <Select
+                      name="allowedEntries"
+                      value={formData.allowedEntries}
+                      label="Allowed Entries"
+                      onChange={handleInputChange}
+                    >
+                      <MenuItem value=""><em>None</em></MenuItem>
+                      {ALLOWED_ENTRIES_OPTIONS.map((opt) => (
+                        <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Max Size Cap</InputLabel>
+                    <Select
+                      name="maxSizeCap"
+                      value={formData.maxSizeCap}
+                      label="Max Size Cap"
+                      onChange={handleInputChange}
+                    >
+                      <MenuItem value=""><em>None</em></MenuItem>
+                      {MAX_SIZE_OPTIONS.map((opt) => (
+                        <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+              </Grid>
+            </Box>
+
             {!isPreviewMode ? (
               <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 4 }}>
                 {/* Left Sidebar: Field Selection Menu */}
@@ -251,7 +688,9 @@ const SAInsights = () => {
                       <Typography variant="caption" sx={{ fontWeight: 'bold', color: '#999', textTransform: 'uppercase', letterSpacing: 1 }}>{group.group}</Typography>
                       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 1 }}>
                         {group.fields.map(field => {
-                          const hasContent = !!formData[field.key];
+                          const hasContent = field.key === 'behaviorAudit'
+                            ? Object.values(formData.behaviorChecks || {}).some(Boolean)
+                            : !!formData[field.key];
                           return (
                             <Button
                               key={field.key}
@@ -278,7 +717,33 @@ const SAInsights = () => {
 
                 {/* Right Area: The Big Box */}
                 <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                  {(() => {
+                  {activeField === 'behaviorAudit' ? (
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <Typography variant="h6" sx={{ color: '#0f172a', fontWeight: 700 }}>
+                        Daily Behavior &amp; Trap Audit (Answer Mechanically Before Trading)
+                      </Typography>
+                      {BEHAVIOR_QUESTIONS.map((q) => (
+                        <Box key={q.key} sx={{ p: 2, bgcolor: '#fff', borderRadius: 1.5, border: '1px solid #e2e8f0' }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a', mb: 0.4 }}>
+                            {q.label}
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: '#475569', mb: 1.25, fontSize: '0.82rem' }}>
+                            {q.question}
+                          </Typography>
+                          <TextField
+                            fullWidth
+                            size="small"
+                            multiline
+                            minRows={2}
+                            placeholder={q.placeholder}
+                            value={(formData.behaviorChecks && formData.behaviorChecks[q.key]) || ''}
+                            onChange={(e) => handleBehaviorAnswerChange(q.key, e.target.value)}
+                            sx={{ bgcolor: '#fafafa' }}
+                          />
+                        </Box>
+                      ))}
+                    </Box>
+                  ) : (() => {
                     const activeFieldObj = INSIGHT_FIELDS.flatMap(g => g.fields).find(f => f.key === activeField);
                     if (!activeFieldObj) return null;
                     return (
@@ -306,6 +771,26 @@ const SAInsights = () => {
               <Box sx={{ p: 3, bgcolor: '#fff', borderRadius: 1, border: '1px solid #e0e0e0' }}>
                 <Typography variant="h6" sx={{ mb: 3, borderBottom: '1px solid #eee', pb: 1 }}>Review Insights for {currentDate}</Typography>
                 {INSIGHT_FIELDS.map((group) => {
+                  const isBehaviorGroup = group.fields.some(f => f.key === 'behaviorAudit');
+                  if (isBehaviorGroup) {
+                    const checks = formData.behaviorChecks || {};
+                    const hasBehavior = Object.values(checks).some(Boolean);
+                    if (!hasBehavior) return null;
+                    return (
+                      <ViewSectionContainer key={group.group} title={group.group}>
+                        {BEHAVIOR_QUESTIONS.map((q) => {
+                          if (!checks[q.key]) return null;
+                          return (
+                            <Grid item xs={12} md={6} key={q.key}>
+                              <Typography variant="caption" sx={{ fontWeight: 600, color: '#666' }}>{q.label}</Typography>
+                              <Typography variant="body2" sx={{ mb: 1.5, whiteSpace: 'pre-wrap', color: '#333', bgcolor: '#f9f9f9', p: 1.5, borderRadius: 1, border: '1px solid #eee' }}>{checks[q.key]}</Typography>
+                            </Grid>
+                          );
+                        })}
+                      </ViewSectionContainer>
+                    );
+                  }
+
                   const hasAnyContent = group.fields.some(f => !!formData[f.key]);
                   if (!hasAnyContent) return null;
 
@@ -335,6 +820,7 @@ const SAInsights = () => {
               <TableRow sx={{ bgcolor: '#f4f4f5' }}>
                 <TableCell width="50px" />
                 <TableCell sx={{ fontWeight: 600, color: '#333' }}>Date</TableCell>
+                <TableCell sx={{ fontWeight: 600, color: '#333' }}>Regime / Cycle</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: '#333' }}>Market Bias</TableCell>
                 <TableCell width="120px" align="right" sx={{ fontWeight: 600, color: '#333' }}>Actions</TableCell>
               </TableRow>
@@ -342,7 +828,7 @@ const SAInsights = () => {
             <TableBody>
               {insights.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} align="center" sx={{ py: 3, color: '#666' }}>No insights recorded yet.</TableCell>
+                  <TableCell colSpan={5} align="center" sx={{ py: 3, color: '#666' }}>No insights recorded yet.</TableCell>
                 </TableRow>
               )}
               {insights.map((insight) => (
@@ -353,7 +839,15 @@ const SAInsights = () => {
                         {expandedRowId === insight.date ? <KeyboardArrowUpIcon sx={{ color: '#333' }} /> : <KeyboardArrowDownIcon sx={{ color: '#333' }} />}
                       </IconButton>
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 500, color: '#333' }}>{insight.date}</TableCell>
+                    <TableCell sx={{ fontWeight: 500, color: '#333', whiteSpace: 'nowrap' }}>{insight.date}</TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                        {insight.swingAge && <Chip label={insight.swingAge} size="small" sx={{ height: 20, fontSize: '0.68rem', bgcolor: '#fffbeb', color: '#b45309', fontWeight: 600 }} />}
+                        {insight.strengthSource && <Chip label={insight.strengthSource} size="small" sx={{ height: 20, fontSize: '0.68rem', bgcolor: '#eff6ff', color: '#1d4ed8', fontWeight: 600 }} />}
+                        {insight.maxSizeCap && <Chip label={insight.maxSizeCap} size="small" sx={{ height: 20, fontSize: '0.68rem', bgcolor: '#f1f5f9', color: '#0f172a', fontWeight: 600 }} />}
+                        {!insight.swingAge && !insight.strengthSource && !insight.maxSizeCap && <Typography variant="caption" color="text.secondary">-</Typography>}
+                      </Box>
+                    </TableCell>
                     <TableCell sx={{ color: '#555' }}>{insight.bias ? insight.bias.substring(0, 80) + (insight.bias.length > 80 ? '...' : '') : 'N/A'}</TableCell>
                     <TableCell align="right">
                       <IconButton size="small" onClick={() => handleEdit(insight)} sx={{ color: '#666', '&:hover': { color: '#000' } }}>
@@ -365,9 +859,29 @@ const SAInsights = () => {
                     </TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={4}>
+                    <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={5}>
                       <Collapse in={expandedRowId === insight.date} timeout="auto" unmountOnExit>
                         <Box sx={{ margin: 2, p: 3, bgcolor: '#fff', borderRadius: 1, border: '1px solid #e0e0e0' }}>
+                          {(insight.swingAge || insight.strengthSource || insight.allowedEntries || insight.maxSizeCap) && (
+                            <ViewSectionContainer title="0. Cycle & Regime Readout">
+                              <Grid item xs={12} sm={3}>
+                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#666' }}>Swing / Thrust Age</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: 600, color: '#0f172a' }}>{insight.swingAge || '-'}</Typography>
+                              </Grid>
+                              <Grid item xs={12} sm={3}>
+                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#666' }}>Where Strength Lives</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: 600, color: '#0f172a' }}>{insight.strengthSource || '-'}</Typography>
+                              </Grid>
+                              <Grid item xs={12} sm={3}>
+                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#666' }}>Allowed Entries</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: 600, color: '#0f172a' }}>{insight.allowedEntries || '-'}</Typography>
+                              </Grid>
+                              <Grid item xs={12} sm={3}>
+                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#666' }}>Max Size Cap</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: 600, color: '#0f172a' }}>{insight.maxSizeCap || '-'}</Typography>
+                              </Grid>
+                            </ViewSectionContainer>
+                          )}
 
                           <ViewSectionContainer title="1. Situation">
                             <Grid item xs={12} sm={4}>
@@ -430,6 +944,21 @@ const SAInsights = () => {
                               </Grid>
                             )}
                           </ViewSectionContainer>
+
+                          {insight.behaviorChecks && Object.values(insight.behaviorChecks).some(Boolean) && (
+                            <ViewSectionContainer title="5. Daily Behavior & Trap Audit">
+                              {BEHAVIOR_QUESTIONS.map((q) => {
+                                const ans = insight.behaviorChecks[q.key];
+                                if (!ans) return null;
+                                return (
+                                  <Grid item xs={12} sm={6} key={q.key}>
+                                    <Typography variant="caption" sx={{ fontWeight: 600, color: '#666' }}>{q.label}</Typography>
+                                    <Typography variant="body2" sx={{ mb: 1.5, whiteSpace: 'pre-wrap', color: '#333' }}>{ans}</Typography>
+                                  </Grid>
+                                );
+                              })}
+                            </ViewSectionContainer>
+                          )}
                         </Box>
                       </Collapse>
                     </TableCell>
