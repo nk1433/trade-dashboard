@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Typography, Paper, TextField, Button, Grid, IconButton, Collapse, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
+import { Box, Typography, Paper, TextField, Button, Grid, IconButton, Collapse, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, FormControl, InputLabel, Select, MenuItem, Checkbox, FormControlLabel } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import EditIcon from '@mui/icons-material/Edit';
@@ -83,6 +83,24 @@ const BEHAVIOR_QUESTIONS = [
     question: 'Are there any major macro/policy catalysts today or upcoming (RBI repo rate, Fed, CPI, Budget, major index news) pre-market, intraday, or post-market that can override tight-day expectations?',
     placeholder: 'e.g., RBI repo rate decision at 10:00 AM — avoid anticipating a calm tight day or oversizing before policy news...'
   },
+  {
+    key: 'wormSltbTwoStage',
+    label: '10. 15m & 45m Intraday Gate (4% + SLTB BO/DB vs. Worm)',
+    question: 'Comparing 15m/45m SLTB BO vs. SLTB DB and 4% movers against Worm (New Highs vs. New Lows & Strong Start), do we have intraday permission to pick scan stocks?',
+    placeholder: 'e.g., 15m: SLTB BO > DB & Worm Highs expanding; 45m: holding Strong Start -> GO / Squatting -> NO ENTRY...'
+  },
+  {
+    key: 'fortyFiveMinTpoGuard',
+    label: '11. First 45-Min TPO Cap & Position Judgment Guard',
+    question: 'Am I capping fresh scan entries to the first 45 minutes (avoiding late post-45m squat traps) and refusing to judge my existing positions by noisy aggressive scan popups?',
+    placeholder: 'e.g., Past 10:00 AM — no chasing fresh BOs; holding/managing existing positions per plan...'
+  },
+  {
+    key: 'trimmedWatchlistReady',
+    label: '12. Pre-Trimmed Watchlist Funnel (Zero Buy Paralysis)',
+    question: 'Have I already studied All Symbols (sectors + price action), split Bullish Working WL vs. Red List (Ants/SLTB/$), and trimmed to an actionable strike list for instant execution?',
+    placeholder: 'e.g., Working WL: 6 sector leaders | Red List (Ants/SLTB/$): 5 names — ready to click Buy on BO...'
+  },
 ];
 
 const DEFAULT_REALIZATIONS = [
@@ -122,9 +140,21 @@ const DEFAULT_REALIZATIONS = [
     tag: 'Macro / News',
     text: 'After 6 days of MB, I anticipated a tight day, but the market opened very negative on RBI repo rate announcement news and sentiment flipped negative. Always check major market news pre-market, intraday, and post-market so macro events do not blindside technical expectations.'
   },
+  {
+    id: 'r7',
+    date: '2026-12-05',
+    tag: 'Intraday / TPO',
+    text: 'Entries in the first 45 minutes get the edge to hold or exit at breakeven; entering promising scans after 45 minutes gets caught in squats and hits full SL. Never evaluate live scans in isolation — pair 15m/45m SLTB BO vs. DB and 4% scans with Worm.'
+  },
+  {
+    id: 'r8',
+    date: '2026-12-05',
+    tag: 'Scan Paralysis',
+    text: 'Live-analyzing random scan popups causes buy paralysis and makes me misjudge my existing positions. Pre-build Bullish Working WL + Red List (Ants/SLTB/$) from All Symbols beforehand so I only execute on the BO.'
+  },
 ];
 
-const REALIZATION_TAGS = ['BO Trap', 'Sizing Trap', '3-5D Cycle', 'Opening Bell', 'Leader Study', 'Macro / News', 'General'];
+const REALIZATION_TAGS = ['BO Trap', 'Sizing Trap', '3-5D Cycle', 'Opening Bell', 'Leader Study', 'Macro / News', 'Intraday / TPO', 'Scan Paralysis', 'General'];
 
 const SWING_AGE_OPTIONS = [
   'Day 1-2 (Fresh Thrust)',
@@ -179,6 +209,65 @@ const TAPE_RULES = [
     title: '6. Major Market News & Catalyst Awareness (Pre / Intraday / Post)',
     text: 'Never read MB or expect a tight consolidation day in isolation. Always check RBI repo rate, Fed/CPI, Budget, and major policy/index news pre-market, during market hours, and post-market — macro shocks override technical expectations.',
   },
+  {
+    title: '7. First 45-Min TPO Window & 15m/45m Worm + SLTB Gate',
+    text: 'Compare 15m & 45m SLTB BO vs. SLTB DB and 4% scans with Worm (New Highs vs. Lows). Cap fresh scan entries to the first 45 minutes where traders still have the breakeven edge; late entries after 45m get squatted into SL.',
+  },
+  {
+    title: '8. Pre-Trimmed Strike List (No Live Paralysis or Position Doubt)',
+    text: 'Build Bullish Working WL and Red List (Ants/SLTB/$) from All Symbols beforehand, then trim to actionable scripts. Never judge existing positions by noisy aggressive scan popups — execute cleanly when your pre-vetted BO triggers.',
+  },
+];
+
+const ROUTINE_PHASES = [
+  {
+    phase: 'Phase 1 · Pre-Market Situational Awareness & Prep (Before 9:15 AM)',
+    steps: [
+      { id: 'r_news', text: 'Check Major Market News & Policy Catalysts (RBI repo rate, Fed, CPI, Budget, index news) — pre, intraday, post.' },
+      { id: 'r_mm', text: 'Read MM Table: Check Thrust Day (D1–D2 Fresh vs. D3–D5+ Extended), Cycle Read, and Fresh Up ≥ 4% vs. Established Trends (Up 25% Qtr/M, TI > 1.05).' },
+      { id: 'r_5d', text: 'Study 5%–8% Up (5D) Leaders & Against-Squat Scripts (Strong Start + TI > 1.05) to spot leading sectors & 2nd entries.' },
+      { id: 'r_wl', text: 'Scan All Symbols → Funnel into Bullish Working WL (leaders) + Red List (Ants / SLTB / $) → Trim to Actionable Strike List.' },
+      { id: 'r_size', text: 'Set Today\'s Allowed Entries & Max Size Cap in SA (Full size ONLY on D1–D2 Fresh Thrust; Pilot/Half on D3+ or uncertain days).' },
+    ],
+  },
+  {
+    phase: 'Phase 2 · First 15-Min & 45-Min Execution Window (9:15 AM – 10:00 AM)',
+    steps: [
+      { id: 'r_15m', text: '15-Min Rule (9:15–9:30 AM): Compare 15m SLTB BO vs. SLTB DB and 4% movers against Worm (New Highs vs. New Lows & Strong Start).' },
+      { id: 'r_exec', text: 'Execute ASAP on Pre-Trimmed Strike List BOs ONLY when Sector + Strong Start + Worm/SLTB align (3-second filter — no live over-analysis).' },
+      { id: 'r_45m', text: '45-Min TPO Cutoff (10:00 AM): Re-evaluate 4% + SLTB + Worm. Are early BOs continuing or squatting? Cap fresh scan chasing after 45m.' },
+    ],
+  },
+  {
+    phase: 'Phase 3 · Post-45m & Position Management (10:00 AM – 3:30 PM)',
+    steps: [
+      { id: 'r_late', text: 'Avoid Late Entries: Do not chase promising scans after 45m — first-45m entries have the breakeven edge; late entries hit SL.' },
+      { id: 'r_hold', text: 'Manage Positions by Plan (not by noisy aggressive scan popups): Move SL to Breakeven when earned; respect existing SL.' },
+    ],
+  },
+  {
+    phase: 'Phase 4 · End-of-Day Review & Journal (After 3:30 PM)',
+    steps: [
+      { id: 'r_eod_mm', text: 'Check whether today\'s Strong Starts finished as Strong Closes or squatted, and update SA Cycle & Behavior Audit.' },
+      { id: 'r_eod_size', text: 'Audit finished trades in Holdings Summary (Entry MM, Size Risk, Sell-Side Exit MM) and record any raw trap/realization.' },
+    ],
+  },
+];
+
+const EXECUTE_GO_RULES = [
+  'D1–D2 Fresh Thrust on MM (or clean Trend Continuation in TI > 1.05 leaders with tight consolidation).',
+  '15m & 45m SLTB BO > SLTB DB paired with expanding Worm New Highs & Strong Start.',
+  'Inside the First 45-Min TPO Window (9:15–10:00 AM) on pre-trimmed Working WL / Red List (Ants/SLTB/$) scripts.',
+  'Sector Cluster confirmed (2+ peers moving) + Strong Start (Low ≥ Open × 0.99) + No conflicting macro news.',
+  'Prior 2–3 days\' breakouts followed through enough to move SL to Breakeven.',
+];
+
+const EXECUTE_NOGO_RULES = [
+  'Past the First 45-Min Window chasing fresh live scans (late entry right into early profit-taking → SL hit).',
+  'Reading 4% / SLTB / Ants scans in isolation when Worm New Lows are rising or SLTB DB > SLTB BO.',
+  'Day 3–5+ Extended Thrust where fresh BOs are squatting/failing (never press fresh Day-1 BOs here).',
+  'Major unpriced Macro/Policy Catalyst (RBI repo rate, Fed, CPI, Budget) creating sudden negative open or shock.',
+  'Isolated single-stock scan popup with weak sector, breached Open, or FOMO after small early wins (oversizing trap).',
 ];
 
 const SectionContainer = ({ title, children }) => (
@@ -234,7 +323,7 @@ const INSIGHT_FIELDS = [
   },
   {
     group: '5. Behavior Audit', fields: [
-      { key: 'behaviorAudit', label: 'Daily Trap & Behavior Questions (9)' },
+      { key: 'behaviorAudit', label: 'Daily Trap & Behavior Questions (12)' },
     ]
   }
 ];
@@ -246,8 +335,10 @@ const SAInsights = () => {
   const [expandedRowId, setExpandedRowId] = useState(null);
   const [activeField, setActiveField] = useState('behaviorAudit');
   const [isPreviewMode, setIsPreviewMode] = useState(false);
-  const [showRules, setShowRules] = useState(true);
-  const [showRealizations, setShowRealizations] = useState(true);
+  const [showRules, setShowRules] = useState(false);
+  const [showRoutine, setShowRoutine] = useState(false);
+  const [routineChecks, setRoutineChecks] = useState({});
+  const [showRealizations, setShowRealizations] = useState(false);
   const [realizations, setRealizations] = useState(() => {
     try {
       const saved = localStorage.getItem('tapeRealizations');
@@ -428,16 +519,130 @@ const SAInsights = () => {
 
   return (
     <Box sx={{ mt: 4 }}>
+      {/* Dedicated Trading Process, Routine Template & Execution Gate */}
+      <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #000', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', mb: 3 }}>
+        <Box
+          onClick={() => setShowRoutine((prev) => !prev)}
+          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', mb: showRoutine ? 2 : 0 }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a' }}>
+              Daily Trading Process &amp; Execution Routine (Template)
+            </Typography>
+            <Chip
+              label={`${Object.values(routineChecks).filter(Boolean).length} / ${ROUTINE_PHASES.reduce((a, p) => a + p.steps.length, 0)} Done`}
+              size="small"
+              sx={{ bgcolor: '#f1f5f9', color: '#0f172a', fontWeight: 700, fontSize: '0.7rem', height: 22 }}
+            />
+            {Object.values(routineChecks).some(Boolean) && (
+              <Button
+                size="small"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setRoutineChecks({});
+                }}
+                sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0, minWidth: 0, color: '#64748b' }}
+              >
+                Reset
+              </Button>
+            )}
+          </Box>
+          <IconButton size="small">
+            {showRoutine ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+          </IconButton>
+        </Box>
+
+        <Collapse in={showRoutine}>
+          {/* When to Execute vs When NOT to Execute */}
+          <Grid container spacing={2} sx={{ mb: 2.5 }}>
+            <Grid item xs={12} md={6}>
+              <Box sx={{ p: 2, borderRadius: 1.5, bgcolor: '#f8fafc', border: '1px solid #cbd5e1', height: '100%' }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0f172a', mb: 1, textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.76rem' }}>
+                  ✓ When to Execute (GO Checklist)
+                </Typography>
+                <Box component="ul" sx={{ m: 0, pl: 2.2, '& li': { mb: 0.65, fontSize: '0.8rem', color: '#334155', lineHeight: 1.4 } }}>
+                  {EXECUTE_GO_RULES.map((rule) => (
+                    <li key={rule}>{rule}</li>
+                  ))}
+                </Box>
+              </Box>
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <Box sx={{ p: 2, borderRadius: 1.5, bgcolor: '#fafafa', border: '1px solid #e4e4e7', height: '100%' }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#18181b', mb: 1, textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.76rem' }}>
+                  ✕ When NOT to Execute (Stand Down / Trap Filter)
+                </Typography>
+                <Box component="ul" sx={{ m: 0, pl: 2.2, '& li': { mb: 0.65, fontSize: '0.8rem', color: '#52525b', lineHeight: 1.4 } }}>
+                  {EXECUTE_NOGO_RULES.map((rule) => (
+                    <li key={rule}>{rule}</li>
+                  ))}
+                </Box>
+              </Box>
+            </Grid>
+          </Grid>
+
+          {/* 4-Phase Daily Routine Walkthrough */}
+          <Grid container spacing={2}>
+            {ROUTINE_PHASES.map((group) => (
+              <Grid item xs={12} md={6} key={group.phase}>
+                <Box sx={{ p: 2, borderRadius: 1.5, bgcolor: '#f8fafc', border: '1px solid #e2e8f0', height: '100%' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a', fontSize: '0.82rem', mb: 1 }}>
+                    {group.phase}
+                  </Typography>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+                    {group.steps.map((step) => {
+                      const checked = Boolean(routineChecks[step.id]);
+                      return (
+                        <FormControlLabel
+                          key={step.id}
+                          control={
+                            <Checkbox
+                              size="small"
+                              checked={checked}
+                              onChange={(e) =>
+                                setRoutineChecks((prev) => ({ ...prev, [step.id]: e.target.checked }))
+                              }
+                              sx={{ py: 0.4, color: '#94a3b8', '&.Mui-checked': { color: '#0f172a' } }}
+                            />
+                          }
+                          label={
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                fontSize: '0.78rem',
+                                lineHeight: 1.4,
+                                color: checked ? '#64748b' : '#334155',
+                                textDecoration: checked ? 'line-through' : 'none',
+                              }}
+                            >
+                              {step.text}
+                            </Typography>
+                          }
+                          sx={{ alignItems: 'flex-start', mx: 0, my: 0.2 }}
+                        />
+                      );
+                    })}
+                  </Box>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </Collapse>
+      </Paper>
+
       {/* Pinned Tape Rules (Read Daily) */}
       <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #0f172a', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', mb: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: showRules ? 2 : 0 }}>
+        <Box
+          onClick={() => setShowRules((prev) => !prev)}
+          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', mb: showRules ? 2 : 0 }}
+        >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a' }}>
               My Tape Rules &amp; Cycle Observations (Read Daily)
             </Typography>
             <Chip label="Morning Readout" size="small" sx={{ bgcolor: '#f1f5f9', color: '#334155', fontWeight: 600, fontSize: '0.7rem', height: 22 }} />
           </Box>
-          <IconButton size="small" onClick={() => setShowRules((prev) => !prev)}>
+          <IconButton size="small">
             {showRules ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
           </IconButton>
         </Box>
@@ -460,15 +665,18 @@ const SAInsights = () => {
       </Paper>
 
       {/* Self-Realizations & Market Traps (Raw Notes Journal) */}
-      <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #b45309', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', mb: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: showRealizations ? 2 : 0 }}>
+      <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #333', boxShadow: '0 2px 8px rgba(0,0,0,0.05)', mb: 3 }}>
+        <Box
+          onClick={() => setShowRealizations((prev) => !prev)}
+          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', mb: showRealizations ? 2 : 0 }}
+        >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a' }}>
               Self-Realizations &amp; How the Market Trapped Me (Raw Thoughts)
             </Typography>
-            <Chip label={`${realizations.length} Notes`} size="small" sx={{ bgcolor: '#fffbeb', color: '#b45309', fontWeight: 600, fontSize: '0.7rem', height: 22 }} />
+            <Chip label={`${realizations.length} Notes`} size="small" sx={{ bgcolor: '#f1f5f9', color: '#334155', fontWeight: 600, fontSize: '0.7rem', height: 22 }} />
           </Box>
-          <IconButton size="small" onClick={() => setShowRealizations((prev) => !prev)}>
+          <IconButton size="small">
             {showRealizations ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
           </IconButton>
         </Box>
@@ -512,8 +720,8 @@ const SAInsights = () => {
                 sx={{
                   p: 1.75,
                   borderRadius: 1.5,
-                  bgcolor: '#fffcf5',
-                  border: '1px solid #fde68a',
+                  bgcolor: '#fafafa',
+                  border: '1px solid #e2e8f0',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
@@ -522,7 +730,7 @@ const SAInsights = () => {
               >
                 <Box sx={{ flex: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                    <Chip label={item.tag || 'General'} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 700, bgcolor: '#fef3c7', color: '#92400e' }} />
+                    <Chip label={item.tag || 'General'} size="small" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 700, bgcolor: '#f1f5f9', color: '#0f172a' }} />
                     {item.date && (
                       <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.72rem' }}>
                         {item.date}

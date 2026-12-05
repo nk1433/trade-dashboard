@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Box, FormControl, InputLabel, MenuItem, Select, Typography, Paper } from '@mui/material';
+import { Box, FormControl, InputLabel, MenuItem, Select, Typography, Paper, Collapse, IconButton } from '@mui/material';
 import { ArrowUpward, ArrowDownward } from '@mui/icons-material';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import { DataGrid } from '@mui/x-data-grid';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchMarketBreadth } from '../../Store/marketBreadth';
@@ -495,6 +497,7 @@ const MarketBreadthTable = () => {
   const breadthData = useSelector(state => state.marketBreadth.data);
   const [chartType, setChartType] = useState('tv');
   const [selectedMonth, setSelectedMonth] = useState(null);
+  const [showStockbeeInsights, setShowStockbeeInsights] = useState(false);
 
   const [percantageChange, setPercentageChange] = useState(chartViewColumns[0].value);
 
@@ -987,25 +990,35 @@ const MarketBreadthTable = () => {
             {chartPaper}
             {tablePaper}
 
-            {/* Insights Section */}
+            {/* Insights Section (Foldable, closed by default) */}
             <Paper sx={{ p: 3, bgcolor: '#fff', borderRadius: 2, borderLeft: '4px solid #000', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, color: '#000' }}>
-                Market Insights (Stockbee)
-              </Typography>
-              <Box component="ul" sx={{ m: 0, pl: 2, '& li': { mb: 1, color: '#444', lineHeight: 1.6 } }}>
-                <li>You can miss few % points. Waiting for green is confirmation but can be late. Dollar cost averaging down may be one way to handle.</li>
-                <li>Readings below 20 lead to bottoms.</li>
-                <li>Extremely positive/negative breadth is used for market timing.</li>
-                <li>If you see major breadth deterioration and series of 700 plus days on 4% plus down then it is likely to develop into larger correction.</li>
-                <li>Signs of extreme bearishness in Primary indicator. If I see number of stocks up 25% in Q below 300 I will be bullish. At the moment not enough bearishness.</li>
-                <li>Yes. Abnormal strength tends to resolve in consolidation or pullback.</li>
-                <li>Excessively positive breadth is not immediately bearish. Unlikely excessively bearish breadth, which gives very good signal on bullish side , excessive positive has no good signalling record.</li>
-                <li>Extremely bearish breadth = bullish and start of a bounce or bottom. Short term extremely bullish breadth = pullback. For tops there are no reliable indicators as it is gradual process. I look for extremes in breadth on any time frames to reduce or add risks. Rest of the time breadth is not much useful.</li>
-                <li>Strong closes are inherently asymmetrical. Down days (panic selling) naturally close near their lows much more frequently (~70% baseline) than up days close near their highs (~55% baseline). True downside extremes require a &gt; 80% strong close down ratio.</li>
-                <li>Model book data collection: where do moves start from, how do they start, what is the first day move magnitude, how long they last, how much they move in that period, what capitalization, which sectors and so on.</li>
-                <li>A well defined setup will tell you: what kind of stock or etf or instrument to buy, why, where to buy it, how much to buy, where to put stops, where to exit, what kind of profit can you expect with this kind of setup, how many trades can you expect with this setup, what overall market conditions favor this setup, When should you not trade this setup, when should you risk less or more.</li>
-                <li>Study last weeks 8% up, got some ants setup, so tracking 2 weeks of 8% up in 5 days stocks can give u more ants setup and understand the market direction better. YTD stocks are getting ants setups.</li>
+              <Box
+                onClick={() => setShowStockbeeInsights((prev) => !prev)}
+                sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', mb: showStockbeeInsights ? 2 : 0 }}
+              >
+                <Typography variant="h6" sx={{ fontWeight: 600, color: '#000' }}>
+                  Market Insights (Stockbee)
+                </Typography>
+                <IconButton size="small">
+                  {showStockbeeInsights ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+                </IconButton>
               </Box>
+              <Collapse in={showStockbeeInsights}>
+                <Box component="ul" sx={{ m: 0, pl: 2, '& li': { mb: 1, color: '#444', lineHeight: 1.6 } }}>
+                  <li>You can miss few % points. Waiting for green is confirmation but can be late. Dollar cost averaging down may be one way to handle.</li>
+                  <li>Readings below 20 lead to bottoms.</li>
+                  <li>Extremely positive/negative breadth is used for market timing.</li>
+                  <li>If you see major breadth deterioration and series of 700 plus days on 4% plus down then it is likely to develop into larger correction.</li>
+                  <li>Signs of extreme bearishness in Primary indicator. If I see number of stocks up 25% in Q below 300 I will be bullish. At the moment not enough bearishness.</li>
+                  <li>Yes. Abnormal strength tends to resolve in consolidation or pullback.</li>
+                  <li>Excessively positive breadth is not immediately bearish. Unlikely excessively bearish breadth, which gives very good signal on bullish side , excessive positive has no good signalling record.</li>
+                  <li>Extremely bearish breadth = bullish and start of a bounce or bottom. Short term extremely bullish breadth = pullback. For tops there are no reliable indicators as it is gradual process. I look for extremes in breadth on any time frames to reduce or add risks. Rest of the time breadth is not much useful.</li>
+                  <li>Strong closes are inherently asymmetrical. Down days (panic selling) naturally close near their lows much more frequently (~70% baseline) than up days close near their highs (~55% baseline). True downside extremes require a &gt; 80% strong close down ratio.</li>
+                  <li>Model book data collection: where do moves start from, how do they start, what is the first day move magnitude, how long they last, how much they move in that period, what capitalization, which sectors and so on.</li>
+                  <li>A well defined setup will tell you: what kind of stock or etf or instrument to buy, why, where to buy it, how much to buy, where to put stops, where to exit, what kind of profit can you expect with this kind of setup, how many trades can you expect with this setup, what overall market conditions favor this setup, When should you not trade this setup, when should you risk less or more.</li>
+                  <li>Study last weeks 8% up, got some ants setup, so tracking 2 weeks of 8% up in 5 days stocks can give u more ants setup and understand the market direction better. YTD stocks are getting ants setups.</li>
+                </Box>
+              </Collapse>
             </Paper>
 
             {/* Situational Awareness Insights */}
