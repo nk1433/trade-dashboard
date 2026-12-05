@@ -103,7 +103,7 @@ const columns = [
   {
     field: 'date',
     headerName: 'Date',
-    width: 120,
+    width: 105,
     pinned: 'left',
     renderCell: (params) => {
       const value = params.value;
@@ -136,7 +136,7 @@ const columns = [
   {
     field: 'thrustDay',
     headerName: 'Thrust',
-    width: 85,
+    width: 80,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => {
@@ -170,7 +170,7 @@ const columns = [
   {
     field: 'regimeRead',
     headerName: 'Cycle Read',
-    width: 155,
+    width: 145,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => {
@@ -201,8 +201,8 @@ const columns = [
   },
   {
     field: 'up4Percent',
-    headerName: 'Up ≥4% (Day)',
-    width: 120,
+    headerName: 'Up 4%',
+    width: 85,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
@@ -211,8 +211,8 @@ const columns = [
   },
   {
     field: 'down4Percent',
-    headerName: 'Down ≥4% (Day)',
-    width: 120,
+    headerName: 'Dn 4%',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
@@ -221,8 +221,8 @@ const columns = [
   },
   {
     field: 'ratio5d',
-    headerName: '5 Day Ratio',
-    width: 100,
+    headerName: '5D Ratio',
+    width: 82,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => {
@@ -239,8 +239,8 @@ const columns = [
   },
   {
     field: 'ratio10d',
-    headerName: '10 Day Ratio',
-    width: 100,
+    headerName: '10D Ratio',
+    width: 82,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => {
@@ -257,8 +257,8 @@ const columns = [
   },
   {
     field: 'bullishReversalCount',
-    headerName: 'Bullish Reversal',
-    width: 120,
+    headerName: 'Bull Rev',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
@@ -267,8 +267,8 @@ const columns = [
   },
   {
     field: 'strongCloseUpCount',
-    headerName: 'Strong Close Up Count',
-    width: 140,
+    headerName: 'SC Up',
+    width: 95,
     type: 'number',
     align: 'center',
     headerAlign: 'center',
@@ -278,8 +278,8 @@ const columns = [
   },
   {
     field: 'strongCloseUpRatio',
-    headerName: 'Strong Close Up %',
-    width: 140,
+    headerName: 'SC Up %',
+    width: 95,
     type: 'number',
     align: 'center',
     headerAlign: 'center',
@@ -289,8 +289,8 @@ const columns = [
   },
   {
     field: 'strongCloseDownCount',
-    headerName: 'Strong Close Down Count',
-    width: 140,
+    headerName: 'SC Dn',
+    width: 95,
     type: 'number',
     align: 'center',
     headerAlign: 'center',
@@ -300,8 +300,8 @@ const columns = [
   },
   {
     field: 'strongCloseDownRatio',
-    headerName: 'Strong Close Down %',
-    width: 140,
+    headerName: 'SC Dn %',
+    width: 95,
     type: 'number',
     align: 'center',
     headerAlign: 'center',
@@ -311,8 +311,8 @@ const columns = [
   },
   {
     field: 'strongStartCount',
-    headerName: 'Strong Start Count',
-    width: 140,
+    headerName: 'Strong Start',
+    width: 92,
     type: 'number',
     align: 'center',
     headerAlign: 'center',
@@ -323,7 +323,7 @@ const columns = [
   {
     field: 'dollarBOCount',
     headerName: '$',
-    width: 110,
+    width: 75,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
@@ -332,110 +332,110 @@ const columns = [
   },
   {
     field: 'up25PctQuarter',
-    headerName: 'Up 25% (Qtr)',
-    width: 110,
+    headerName: 'Up 25% Q',
+    width: 88,
     align: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'down25PctQuarter',
-    headerName: 'Down 25% (Qtr)',
-    width: 115,
+    headerName: 'Dn 25% Q',
+    width: 88,
     align: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up25PctMonth',
-    headerName: 'Up 25% (M)',
-    width: 100,
+    headerName: 'Up 25% M',
+    width: 85,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'down25PctMonth',
-    headerName: 'Down 25% (M)',
-    width: 105,
+    headerName: 'Dn 25% M',
+    width: 85,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up50PctMonth',
-    headerName: 'Up 50% (M)',
-    width: 100,
+    headerName: 'Up 50% M',
+    width: 85,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'down50PctMonth',
-    headerName: 'Down 50% (M)',
-    width: 105,
+    headerName: 'Dn 50% M',
+    width: 85,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up13Pct34d',
-    headerName: 'Up 13% (34d)',
-    width: 110,
+    headerName: 'Up 13% 34D',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'down13Pct34d',
-    headerName: 'Down 13% (34d)',
-    width: 115,
+    headerName: 'Dn 13% 34D',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up8Pct5d',
-    headerName: 'Up ≥8% (5D)',
-    width: 115,
+    headerName: 'Up 8% 5D',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'down8Pct5d',
-    headerName: 'Down ≥8% (5D)',
-    width: 120,
+    headerName: 'Dn 8% 5D',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up50RsCount',
-    headerName: 'Up ≥ 50Rs',
-    width: 115,
+    headerName: 'Up 50Rs',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up250Rs5dCount',
-    headerName: 'Up ≥ 250Rs (5D)',
-    width: 120,
+    headerName: '250Rs 5D',
+    width: 92,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up80Pct52WL',
-    headerName: 'Up ≥80% (52WL)',
-    width: 120,
+    headerName: '80% 52WL',
+    width: 92,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
   },
   {
     field: 'up20Pct5d',
-    headerName: 'Up ≥20% (5D)',
-    width: 120,
+    headerName: 'Up 20% 5D',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
@@ -444,8 +444,8 @@ const columns = [
   },
   {
     field: 'down20Pct5d',
-    headerName: 'Down ≥20% (5D)',
-    width: 120,
+    headerName: 'Dn 20% 5D',
+    width: 88,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => (
@@ -454,8 +454,8 @@ const columns = [
   },
   {
     field: 'intentScoreUp',
-    headerName: 'Intent Score Up',
-    width: 130,
+    headerName: 'Intent Up',
+    width: 92,
     type: 'number',
     align: 'center',
     headerAlign: 'center',
@@ -465,8 +465,8 @@ const columns = [
   },
   {
     field: 'intentScoreDown',
-    headerName: 'Intent Score Down',
-    width: 130,
+    headerName: 'Intent Dn',
+    width: 95,
     type: 'number',
     align: 'center',
     headerAlign: 'center',
@@ -476,8 +476,8 @@ const columns = [
   },
   {
     field: 'totalStocks',
-    headerName: 'Total Stocks',
-    width: 115,
+    headerName: 'Total',
+    width: 85,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) => <div style={cellBaseStyle}>{params.value}</div>
