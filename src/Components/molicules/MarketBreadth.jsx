@@ -12,6 +12,7 @@ import moment from 'moment';
 import { syncMarketBreadthData, syncIntradayMarketBreadthData } from '../../Store/marketBreadth';
 import { Button } from '@mui/material';
 import SAInsights from './SAInsights';
+import { enrichMarketBreadthWithCycles } from '../../utils/marketRegime';
 import FreshHighsLowsCard from './FreshHighsLowsCard';
 
 // Helper for Up/Down 4% Coloring
@@ -128,6 +129,72 @@ const columns = [
         return `${day}/${month}/${year}`;
       }
       return moment(value).format('DD/MM/YYYY');
+    }
+  },
+  {
+    field: 'thrustDay',
+    headerName: 'Thrust',
+    width: 85,
+    align: 'center',
+    headerAlign: 'center',
+    renderCell: (params) => {
+      const val = Number(params.value) || 0;
+      let label = '-';
+      let bg = '#f1f5f9';
+      let fg = '#64748b';
+      if (val > 0) {
+        label = `D${val}`;
+        if (val <= 2) {
+          bg = '#ecfdf5';
+          fg = '#059669';
+        } else {
+          bg = '#fffbeb';
+          fg = '#b45309';
+        }
+      } else if (val < 0) {
+        label = `-${Math.abs(val)}`;
+        bg = '#fef2f2';
+        fg = '#dc2626';
+      }
+      return (
+        <div style={{ ...cellBaseStyle }}>
+          <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: '0.72rem', fontWeight: 700, backgroundColor: bg, color: fg }}>
+            {label}
+          </span>
+        </div>
+      );
+    }
+  },
+  {
+    field: 'regimeRead',
+    headerName: 'Cycle Read',
+    width: 155,
+    align: 'center',
+    headerAlign: 'center',
+    renderCell: (params) => {
+      const val = params.value || 'Neutral';
+      let bg = '#f8fafc';
+      let fg = '#475569';
+      if (val === 'Fresh Thrust') {
+        bg = '#ecfdf5';
+        fg = '#059669';
+      } else if (val === 'Extended (D3+)' || val === 'Squat / Churn') {
+        bg = '#fffbeb';
+        fg = '#b45309';
+      } else if (val === 'Trend Holding' || val === 'Pullback (Trends Hold)') {
+        bg = '#eff6ff';
+        fg = '#1d4ed8';
+      } else if (val === 'Weak / Distribution') {
+        bg = '#fef2f2';
+        fg = '#dc2626';
+      }
+      return (
+        <div style={{ ...cellBaseStyle }}>
+          <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: '0.72rem', fontWeight: 600, backgroundColor: bg, color: fg, whiteSpace: 'nowrap' }}>
+            {val}
+          </span>
+        </div>
+      );
     }
   },
   {
@@ -504,7 +571,12 @@ const MarketBreadthTable = () => {
     return { filtered, startDate };
   };
 
-  const { filtered: filteredBreadthData, startDate: visibleStartDate } = filterDataByRange(breadthData, timeRange);
+  const enrichedBreadthData = useMemo(
+    () => enrichMarketBreadthWithCycles(breadthData),
+    [breadthData]
+  );
+
+  const { filtered: filteredBreadthData, startDate: visibleStartDate } = filterDataByRange(enrichedBreadthData, timeRange);
 
   const monthOptions = useMemo(() => {
     const map = new Map();
@@ -713,7 +785,7 @@ const MarketBreadthTable = () => {
         columns={columns.map(c => ({
           ...c,
           headerClassName:
-            ['up4Percent', 'down4Percent', 'ratio5d', 'ratio10d', 'up25PctQuarter', 'down25PctQuarter', 'bullishReversalCount', 'dollarBOCount', 'strongStartCount', 'strongCloseUpCount', 'strongCloseUpRatio', 'strongCloseDownCount', 'strongCloseDownRatio'].includes(c.field) ? 'primary-header' :
+            ['thrustDay', 'regimeRead', 'up4Percent', 'down4Percent', 'ratio5d', 'ratio10d', 'up25PctQuarter', 'down25PctQuarter', 'bullishReversalCount', 'dollarBOCount', 'strongStartCount', 'strongCloseUpCount', 'strongCloseUpRatio', 'strongCloseDownCount', 'strongCloseDownRatio'].includes(c.field) ? 'primary-header' :
               ['up25PctMonth', 'down25PctMonth', 'up50PctMonth', 'down50PctMonth', 'up13Pct34d', 'down13Pct34d'].includes(c.field) ? 'secondary-header' :
                 'study-header' // Default to study-header for remaining
         }))}
@@ -724,6 +796,8 @@ const MarketBreadthTable = () => {
             headerClassName: 'primary-header-group',
             headerAlign: 'center',
             children: [
+              { field: 'thrustDay' },
+              { field: 'regimeRead' },
               { field: 'up4Percent' },
               { field: 'down4Percent' },
               { field: 'ratio5d' },

@@ -7,6 +7,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import { DataGrid } from '@mui/x-data-grid';
 import { formatToIndianUnits } from '../../utils/index';
 import { executePaperOrder, updatePaperHoldingAsync, fetchSandboxOrdersAsync, modifySandboxOrderAsync, cancelSandboxOrderAsync, cancelPendingOrderAsync, evaluatePaperOrdersAsync } from '../../Store/paperTradeSlice';
+import { fetchMarketBreadth } from '../../Store/marketBreadth';
+import { enrichMarketBreadthWithCycles, findNearestBreadthForDate, evaluateTradeSizeRisk, isTrapRegime } from '../../utils/marketRegime';
 import OrderPanel from '../Watchlist/OrderPanel';
 import { LineChart } from '@mui/x-charts/LineChart';
 
@@ -1631,6 +1633,21 @@ const PaperHoldings = () => {
     );
 };
 
+const getRegimeChipStyle = (regime) => {
+    if (regime === 'Fresh Thrust') return { bgcolor: '#ecfdf5', color: '#059669' };
+    if (regime === 'Extended (D3+)' || regime === 'Squat / Churn') return { bgcolor: '#fffbeb', color: '#b45309' };
+    if (regime === 'Trend Holding' || regime === 'Pullback (Trends Hold)') return { bgcolor: '#eff6ff', color: '#1d4ed8' };
+    if (regime === 'Weak / Distribution') return { bgcolor: '#fef2f2', color: '#dc2626' };
+    return { bgcolor: '#f1f5f9', color: '#475569' };
+};
+
+const formatThrustLabel = (thrustDay) => {
+    const val = Number(thrustDay) || 0;
+    if (val > 0) return `D${val}`;
+    if (val < 0) return `-${Math.abs(val)}`;
+    return '-';
+};
+
 const MonthlyRow = ({ row }) => {
     const [open, setOpen] = useState(false);
 
@@ -1682,6 +1699,9 @@ const MonthlyRow = ({ row }) => {
                                         <TableCell align="right" sx={{ fontWeight: 600 }}>Returns %</TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 600 }}>PF Impact</TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 600 }}>Days Held</TableCell>
+                                        <TableCell sx={{ fontWeight: 600 }}>Entry MM</TableCell>
+                                        <TableCell sx={{ fontWeight: 600 }}>Size Risk</TableCell>
+                                        <TableCell sx={{ fontWeight: 600 }}>Exit (Sell) MM</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
@@ -1731,6 +1751,55 @@ const MonthlyRow = ({ row }) => {
                                                 {trade.pfImpact > 0 ? '+' : ''}{trade.pfImpact.toFixed(2)}%
                                             </TableCell>
                                             <TableCell align="right">{trade.daysHeld}</TableCell>
+                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                                                {trade.entryMm ? (
+                                                    <Tooltip title={`MM ${trade.entryMm.dateKey}: Up4 ${trade.entryMm.up4Percent || 0} / Down4 ${trade.entryMm.down4Percent || 0} | SC Up ${((trade.entryMm.strongCloseUpRatio || 0) * 100).toFixed(0)}%`} arrow>
+                                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                                            <Chip
+                                                                label={trade.entryMm.regimeRead}
+                                                                size="small"
+                                                                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, ...getRegimeChipStyle(trade.entryMm.regimeRead) }}
+                                                            />
+                                                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', fontSize: '0.68rem' }}>
+                                                                {formatThrustLabel(trade.entryMm.thrustDay)}
+                                                            </Typography>
+                                                        </Box>
+                                                    </Tooltip>
+                                                ) : (
+                                                    <Typography variant="caption" color="text.secondary">-</Typography>
+                                                )}
+                                            </TableCell>
+                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                                                <Chip
+                                                    label={trade.sizeRisk?.label || '-'}
+                                                    size="small"
+                                                    sx={{
+                                                        height: 20,
+                                                        fontSize: '0.68rem',
+                                                        fontWeight: 700,
+                                                        bgcolor: trade.sizeRisk?.bg || '#f1f5f9',
+                                                        color: trade.sizeRisk?.color || '#64748b',
+                                                    }}
+                                                />
+                                            </TableCell>
+                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                                                {trade.exitMm ? (
+                                                    <Tooltip title={`Sell MM ${trade.exitMm.dateKey}: Up4 ${trade.exitMm.up4Percent || 0} / Down4 ${trade.exitMm.down4Percent || 0} | SC Up ${((trade.exitMm.strongCloseUpRatio || 0) * 100).toFixed(0)}%`} arrow>
+                                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                                            <Chip
+                                                                label={trade.exitMm.regimeRead}
+                                                                size="small"
+                                                                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, ...getRegimeChipStyle(trade.exitMm.regimeRead) }}
+                                                            />
+                                                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', fontSize: '0.68rem' }}>
+                                                                {formatThrustLabel(trade.exitMm.thrustDay)}
+                                                            </Typography>
+                                                        </Box>
+                                                    </Tooltip>
+                                                ) : (
+                                                    <Typography variant="caption" color="text.secondary">-</Typography>
+                                                )}
+                                            </TableCell>
                                         </TableRow>
                                     ))}
                                     <TableRow sx={{ bgcolor: '#f8fafc', '& td': { fontWeight: 500, color: '#0f172a', borderTop: '1px solid #cbd5e1' } }}>
@@ -1751,6 +1820,7 @@ const MonthlyRow = ({ row }) => {
                                             {row.totalPfImpact > 0 ? '+' : ''}{row.totalPfImpact.toFixed(2)}%
                                         </TableCell>
                                         <TableCell align="right">{row.avgDaysHeld.toFixed(1)}</TableCell>
+                                        <TableCell colSpan={3} />
                                     </TableRow>
                                 </TableBody>
                             </Table>
@@ -1763,10 +1833,23 @@ const MonthlyRow = ({ row }) => {
 };
 
 const MonthlyTracker = () => {
+    const dispatch = useDispatch();
     const orders = useSelector((state) => state.paperTrade.orders);
     const capital = useSelector((state) => state.paperTrade.capital);
     const holdings = useSelector((state) => state.paperTrade.holdings);
     const configuredPaperSize = useSelector((state) => state.portfolio?.paper?.portfolioSize);
+    const breadthData = useSelector((state) => state.marketBreadth?.data || []);
+
+    useEffect(() => {
+        if (!breadthData || breadthData.length === 0) {
+            dispatch(fetchMarketBreadth());
+        }
+    }, [breadthData, dispatch]);
+
+    const enrichedBreadth = React.useMemo(
+        () => enrichMarketBreadthWithCycles(breadthData),
+        [breadthData]
+    );
 
     const accountSize = React.useMemo(() => {
         const holdingsVal = (holdings || []).reduce(
@@ -1821,6 +1904,11 @@ const MonthlyTracker = () => {
                         entryType = 'Post-market';
                     }
 
+                    const sizePct = accountSize > 0 ? (invested / accountSize) * 100 : 0;
+                    const entryMm = findNearestBreadthForDate(enrichedBreadth, earliestBuyDate);
+                    const exitMm = findNearestBreadthForDate(enrichedBreadth, sellDate);
+                    const sizeRisk = evaluateTradeSizeRisk(sizePct, entryMm);
+
                     trades.push({
                         id: order.id || order._id,
                         symbol: order.symbol,
@@ -1830,7 +1918,7 @@ const MonthlyTracker = () => {
                         pnl,
                         pnlPercentage,
                         invested,
-                        sizePct: accountSize > 0 ? (invested / accountSize) * 100 : 0,
+                        sizePct,
                         currentValue: order.price * order.quantity,
                         pfImpact: accountSize > 0 ? (pnl / accountSize) * 100 : 0,
                         daysHeld,
@@ -1839,7 +1927,11 @@ const MonthlyTracker = () => {
                         buyDate: earliestBuyDate,
                         sellDate: sellDate,
                         isIntraday,
-                        entryType
+                        entryType,
+                        entryMm,
+                        exitMm,
+                        sizeRisk,
+                        isTrapEntry: isTrapRegime(entryMm?.regimeRead),
                     });
 
                     activePositions[order.symbol].quantity -= order.quantity;
@@ -1851,7 +1943,47 @@ const MonthlyTracker = () => {
             }
         });
         return trades;
-    }, [orders, accountSize]);
+    }, [orders, accountSize, enrichedBreadth]);
+
+    const last6MonthsMmComparison = React.useMemo(() => {
+        const sixMonthsAgo = Date.now() - 183 * 24 * 60 * 60 * 1000;
+        const recentTrades = completedTrades.filter((t) => new Date(t.timestamp).getTime() >= sixMonthsAgo);
+
+        const summarize = (list) => {
+            const count = list.length;
+            const wins = list.filter((t) => t.pnl > 0);
+            const winPct = count > 0 ? (wins.length / count) * 100 : 0;
+            const avgSizePct = count > 0 ? list.reduce((a, b) => a + (b.sizePct || 0), 0) / count : 0;
+            const avgRetPct = count > 0 ? list.reduce((a, b) => a + (b.pnlPercentage || 0), 0) / count : 0;
+            const netPnl = list.reduce((a, b) => a + (b.pnl || 0), 0);
+            return { count, winPct, avgSizePct, avgRetPct, netPnl };
+        };
+
+        const cleanEntries = recentTrades.filter((t) => t.entryMm && !t.isTrapEntry);
+        const trapEntries = recentTrades.filter((t) => t.isTrapEntry);
+        const highSizeRiskTrades = recentTrades.filter((t) => t.sizeRisk?.level === 'HIGH');
+
+        const byEntryRegime = {};
+        const byExitRegime = {};
+        recentTrades.forEach((t) => {
+            const entryKey = t.entryMm?.regimeRead || 'No MM Data';
+            if (!byEntryRegime[entryKey]) byEntryRegime[entryKey] = [];
+            byEntryRegime[entryKey].push(t);
+
+            const exitKey = t.exitMm?.regimeRead || 'No MM Data';
+            if (!byExitRegime[exitKey]) byExitRegime[exitKey] = [];
+            byExitRegime[exitKey].push(t);
+        });
+
+        return {
+            totalCount: recentTrades.length,
+            clean: summarize(cleanEntries),
+            trap: summarize(trapEntries),
+            highSizeRisk: summarize(highSizeRiskTrades),
+            entryRegimeRows: Object.entries(byEntryRegime).map(([regime, list]) => ({ regime, ...summarize(list) })),
+            exitRegimeRows: Object.entries(byExitRegime).map(([regime, list]) => ({ regime, ...summarize(list) })),
+        };
+    }, [completedTrades]);
 
     const tradesByMonth = React.useMemo(() => {
         return completedTrades.reduce((acc, trade) => {
@@ -2081,6 +2213,111 @@ const MonthlyTracker = () => {
                     </TableBody>
                 </Table>
             </TableContainer>
+
+            {/* Last 6 Months MM Trap, Size Risk & Sell-Side Comparison */}
+            <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>
+                Last 6 Months — MM Trap &amp; Size Risk Comparison ({last6MonthsMmComparison.totalCount} Trades)
+            </Typography>
+
+            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, gap: 3, mb: 4 }}>
+                <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #e0e0e0', borderRadius: 2, flex: 1 }}>
+                    <Table size="small">
+                        <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                            <TableRow>
+                                <TableCell sx={{ fontWeight: 700 }}>Entry MM Situation</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Trades</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Win %</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Avg Size</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Avg Ret %</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Net P&amp;L</TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            <TableRow sx={{ bgcolor: '#f0fdf4' }}>
+                                <TableCell sx={{ fontWeight: 700, color: '#059669' }}>Clean MM Entries (Fresh Thrust / Balanced)</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.clean.count}</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.clean.winPct.toFixed(1)}%</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.clean.avgSizePct.toFixed(1)}%</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.clean.avgRetPct.toFixed(2)}%</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 600, color: last6MonthsMmComparison.clean.netPnl >= 0 ? '#059669' : '#dc2626' }}>
+                                    {last6MonthsMmComparison.clean.netPnl >= 0 ? '+' : ''}₹{formatToIndianUnits(last6MonthsMmComparison.clean.netPnl)}
+                                </TableCell>
+                            </TableRow>
+                            <TableRow sx={{ bgcolor: '#fffbeb' }}>
+                                <TableCell sx={{ fontWeight: 700, color: '#b45309' }}>Trap / Caution MM (D3+ / Squat / Weak)</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.trap.count}</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.trap.winPct.toFixed(1)}%</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.trap.avgSizePct.toFixed(1)}%</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.trap.avgRetPct.toFixed(2)}%</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 600, color: last6MonthsMmComparison.trap.netPnl >= 0 ? '#059669' : '#dc2626' }}>
+                                    {last6MonthsMmComparison.trap.netPnl >= 0 ? '+' : ''}₹{formatToIndianUnits(last6MonthsMmComparison.trap.netPnl)}
+                                </TableCell>
+                            </TableRow>
+                            <TableRow sx={{ bgcolor: '#fef2f2' }}>
+                                <TableCell sx={{ fontWeight: 700, color: '#dc2626' }}>High Size Risk (≥10% Size in Trap MM)</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.highSizeRisk.count}</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.highSizeRisk.winPct.toFixed(1)}%</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.highSizeRisk.avgSizePct.toFixed(1)}%</TableCell>
+                                <TableCell align="right">{last6MonthsMmComparison.highSizeRisk.avgRetPct.toFixed(2)}%</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, color: last6MonthsMmComparison.highSizeRisk.netPnl >= 0 ? '#059669' : '#dc2626' }}>
+                                    {last6MonthsMmComparison.highSizeRisk.netPnl >= 0 ? '+' : ''}₹{formatToIndianUnits(last6MonthsMmComparison.highSizeRisk.netPnl)}
+                                </TableCell>
+                            </TableRow>
+                            {last6MonthsMmComparison.entryRegimeRows.map((r) => (
+                                <TableRow key={`entry_${r.regime}`}>
+                                    <TableCell sx={{ pl: 3, fontSize: '0.8rem', color: '#475569' }}>↳ {r.regime}</TableCell>
+                                    <TableCell align="right">{r.count}</TableCell>
+                                    <TableCell align="right">{r.winPct.toFixed(1)}%</TableCell>
+                                    <TableCell align="right">{r.avgSizePct.toFixed(1)}%</TableCell>
+                                    <TableCell align="right">{r.avgRetPct.toFixed(2)}%</TableCell>
+                                    <TableCell align="right" sx={{ color: r.netPnl >= 0 ? '#059669' : '#dc2626' }}>
+                                        {r.netPnl >= 0 ? '+' : ''}₹{formatToIndianUnits(r.netPnl)}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+
+                <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #e0e0e0', borderRadius: 2, flex: 1 }}>
+                    <Table size="small">
+                        <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                            <TableRow>
+                                <TableCell sx={{ fontWeight: 700 }}>Sell-Side (Exit) MM Context</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Trades</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Win %</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Avg Size</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Avg Ret %</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700 }}>Net P&amp;L</TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {last6MonthsMmComparison.exitRegimeRows.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={6} align="center" sx={{ py: 3, color: '#64748b' }}>
+                                        No completed trades in the last 6 months.
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                last6MonthsMmComparison.exitRegimeRows.map((r) => (
+                                    <TableRow key={`exit_${r.regime}`}>
+                                        <TableCell>
+                                            <Chip label={r.regime} size="small" sx={{ height: 22, fontSize: '0.72rem', fontWeight: 600, ...getRegimeChipStyle(r.regime) }} />
+                                        </TableCell>
+                                        <TableCell align="right">{r.count}</TableCell>
+                                        <TableCell align="right">{r.winPct.toFixed(1)}%</TableCell>
+                                        <TableCell align="right">{r.avgSizePct.toFixed(1)}%</TableCell>
+                                        <TableCell align="right">{r.avgRetPct.toFixed(2)}%</TableCell>
+                                        <TableCell align="right" sx={{ fontWeight: 600, color: r.netPnl >= 0 ? '#059669' : '#dc2626' }}>
+                                            {r.netPnl >= 0 ? '+' : ''}₹{formatToIndianUnits(r.netPnl)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+            </Box>
 
             {/* {equityCurveData.length > 0 && (
                 <Box sx={{ mt: 4, p: 2, border: '1px solid #e0e0e0', borderRadius: 2, bgcolor: '#fff' }}>
