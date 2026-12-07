@@ -42,19 +42,35 @@ export default function MarketHighLowWormChart() {
     const newHighSeries = useMemo(() => seriesData.map(pt => pt.newHighs), [seriesData]);
     const newLowSeries = useMemo(() => seriesData.map(pt => pt.newLows), [seriesData]);
     const strongStartSeries = useMemo(() => seriesData.map(pt => pt.strongStartCount || 0), [seriesData]);
+    const strongStartPctSeries = useMemo(() => seriesData.map(pt => {
+        const ratio = pt.strongStartRatio ?? (pt.activeCount > 0 ? (pt.strongStartCount || 0) / pt.activeCount : 0);
+        return Number((ratio * 100).toFixed(2));
+    }), [seriesData]);
+    const gapUpPctSeries = useMemo(() => seriesData.map(pt => Number((((pt.gapUpRatio ?? 0) * 100)).toFixed(2))), [seriesData]);
+    const gapDownPctSeries = useMemo(() => seriesData.map(pt => Number((((pt.gapDownRatio ?? 0) * 100)).toFixed(2))), [seriesData]);
 
     // Memoize series for charts
     const turnoverSeries = useMemo(() => seriesData.map(pt => (pt.turnover / 10000000).toFixed(2)), [seriesData]);
     const upTurnoverSeries = useMemo(() => seriesData.map(pt => (pt.upTurnover / 10000000).toFixed(2)), [seriesData]);
     const downTurnoverSeries = useMemo(() => seriesData.map(pt => (pt.downTurnover / 10000000).toFixed(2)), [seriesData]);
 
-    const latestHighs = seriesData.length > 0 ? seriesData[seriesData.length - 1].newHighs : 0;
-    const latestLows = seriesData.length > 0 ? seriesData[seriesData.length - 1].newLows : 0;
-    const latestStrongStart = seriesData.length > 0 ? (seriesData[seriesData.length - 1].strongStartCount || 0) : 0;
+    const latestPoint = seriesData.length > 0 ? seriesData[seriesData.length - 1] : null;
+    const latestHighs = latestPoint ? latestPoint.newHighs : 0;
+    const latestLows = latestPoint ? latestPoint.newLows : 0;
+    const latestStrongStart = latestPoint ? (latestPoint.strongStartCount || 0) : 0;
+    const latestStrongStartRatio = latestPoint
+        ? (latestPoint.strongStartRatio ?? (latestPoint.activeCount > 0 ? latestStrongStart / latestPoint.activeCount : 0))
+        : 0;
+    const latestGapUp = latestPoint ? (latestPoint.gapUpCount || 0) : 0;
+    const latestGapUpRatio = latestPoint ? (latestPoint.gapUpRatio || 0) : 0;
+    const latestGapDown = latestPoint ? (latestPoint.gapDownCount || 0) : 0;
+    const latestGapDownRatio = latestPoint ? (latestPoint.gapDownRatio || 0) : 0;
+    const totalGaps = latestGapUp + latestGapDown;
+    const gapUpShare = totalGaps > 0 ? (latestGapUp / totalGaps) * 100 : 50;
 
-    const latestTotal = seriesData.length > 0 ? seriesData[seriesData.length - 1].turnover : 0;
-    const latestUp = seriesData.length > 0 ? seriesData[seriesData.length - 1].upTurnover : 0;
-    const latestDown = seriesData.length > 0 ? seriesData[seriesData.length - 1].downTurnover : 0;
+    const latestTotal = latestPoint ? latestPoint.turnover : 0;
+    const latestUp = latestPoint ? latestPoint.upTurnover : 0;
+    const latestDown = latestPoint ? latestPoint.downTurnover : 0;
 
     // Calculate Ratio for Progress Bar
     const total = latestHighs + latestLows;
@@ -163,8 +179,24 @@ export default function MarketHighLowWormChart() {
                         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2 }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#16a34a' }} />
                             <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', letterSpacing: 0.5 }}>
-                                STRONG START: {latestStrongStart}
+                                STRONG START: {latestStrongStart} ({(latestStrongStartRatio * 100).toFixed(1)}%)
                             </Typography>
+                        </Box>
+
+                        {/* Gap Up vs Gap Down (% of Universe) */}
+                        <Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.75 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2.5 }}>
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', letterSpacing: 0.4 }}>
+                                    GAP UP: {latestGapUp} ({(latestGapUpRatio * 100).toFixed(1)}%)
+                                </Typography>
+                                <Typography variant="caption" sx={{ color: '#bdbdbd', fontWeight: 400 }}>vs</Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#71717a', letterSpacing: 0.4 }}>
+                                    GAP DN: {latestGapDown} ({(latestGapDownRatio * 100).toFixed(1)}%)
+                                </Typography>
+                            </Box>
+                            <Box sx={{ width: '100%', maxWidth: 320, height: 4, bgcolor: '#e4e4e7', borderRadius: 2, overflow: 'hidden', display: 'flex' }}>
+                                <Box sx={{ width: `${gapUpShare}%`, bgcolor: '#18181b', transition: 'width 0.5s ease' }} />
+                            </Box>
                         </Box>
                     </Box>
 
@@ -289,6 +321,67 @@ export default function MarketHighLowWormChart() {
                                             data: strongStartSeries,
                                             curve: "monotoneX",
                                             color: "#16a34a",
+                                            showMark: false,
+                                            width: 2,
+                                        },
+                                    ]}
+                                    xAxis={[
+                                        {
+                                            data: timePoints,
+                                            label: "Time",
+                                            scaleType: "point",
+                                            tickLabelStyle: {
+                                                angle: -45,
+                                                textAnchor: 'end',
+                                                fontSize: 10,
+                                                fontFamily: 'Roboto Mono'
+                                            }
+                                        }
+                                    ]}
+                                />
+                            ) : (
+                                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                                    <Typography variant="overline" color="text.secondary">Loading Live Data...</Typography>
+                                </Box>
+                            )}
+                        </Box>
+                    </Paper>
+
+                    <Paper elevation={0} sx={{
+                        p: 2,
+                        borderRadius: 0,
+                        border: '1px solid #eee',
+                        height: 320,
+                        width: '100%',
+                        overflow: 'hidden'
+                    }}>
+                        <Box sx={{ width: '100%', height: '100%' }}>
+                            {seriesData.length > 0 ? (
+                                <CommonLineChart
+                                    height={270}
+                                    margin={{ left: 50, right: 20, top: 20, bottom: 30 }}
+                                    series={[
+                                        {
+                                            label: "SS %",
+                                            data: strongStartPctSeries,
+                                            curve: "monotoneX",
+                                            color: "#16a34a",
+                                            showMark: false,
+                                            width: 2,
+                                        },
+                                        {
+                                            label: "Gap Up %",
+                                            data: gapUpPctSeries,
+                                            curve: "monotoneX",
+                                            color: "#000000",
+                                            showMark: false,
+                                            width: 2,
+                                        },
+                                        {
+                                            label: "Gap Dn %",
+                                            data: gapDownPctSeries,
+                                            curve: "monotoneX",
+                                            color: "#9e9e9e",
                                             showMark: false,
                                             width: 2,
                                         },

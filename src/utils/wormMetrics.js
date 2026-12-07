@@ -4,6 +4,8 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
   let newHighCount = 0;
   let newLowCount = 0;
   let strongStartCount = 0;
+  let gapUpCount = 0;
+  let gapDownCount = 0;
   let totalTurnover = 0;
   let upTurnover = 0;
   let downTurnover = 0;
@@ -18,12 +20,15 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
     const low = metric.dayLow || 0;
     const vol = metric.dayVolume || 0;
     const open = metric.currentDayOpen || metric.open || ltp;
+    const prevClose = Number(metric.prevClose) || 0;
 
     if (ltp > 0 && vol > 0) {
       activeCount++;
       if (ltp === high) newHighCount++;
       if (ltp === low) newLowCount++;
       if (open > 0 && low >= open * 0.99) strongStartCount++;
+      if (prevClose > 0 && open > prevClose) gapUpCount++;
+      else if (prevClose > 0 && open < prevClose) gapDownCount++;
 
       const turnover = ltp * vol;
       totalTurnover += turnover;
@@ -44,6 +49,12 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
     newHighs: newHighCount,
     newLows: newLowCount,
     strongStartCount,
+    strongStartRatio: strongStartCount / activeCount,
+    gapUpCount,
+    gapUpRatio: gapUpCount / activeCount,
+    gapDownCount,
+    gapDownRatio: gapDownCount / activeCount,
+    activeCount,
     turnover: totalTurnover,
     upTurnover,
     downTurnover,
