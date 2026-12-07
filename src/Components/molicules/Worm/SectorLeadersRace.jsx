@@ -200,7 +200,16 @@ export default function SectorLeadersRace() {
                 const env = import.meta.env.VITE_ENV;
                 const baseUrl = env === 'DEV' ? 'http://localhost:3015' : (import.meta.env.VITE_PROD_HOST || BACKEND_URL);
                 const token = localStorage.getItem('token');
-                const url = `${baseUrl}/api/sector-leaders?groupBy=${groupBy}&benchmark=${benchmark}&timeframe=${timeframe}${forceRefresh ? '&refresh=true' : ''}`;
+                const url = `${baseUrl}/api/sector-leaders?groupBy=${groupBy}&benchmark=${benchmark}&timeframe=${timeframe}`;
+                if (forceRefresh) {
+                    await fetch(`${baseUrl}/api/sector-leaders/sync`, {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                            Accept: 'application/json',
+                        },
+                    });
+                }
                 const res = await fetch(url, {
                     headers: {
                         Authorization: `Bearer ${token}`,
@@ -228,6 +237,13 @@ export default function SectorLeadersRace() {
         setFocusedGroup(null);
         fetchLeaders(false);
     }, [fetchLeaders]);
+
+    // If initial cache is building in background on first run, auto-check once after 5s
+    useEffect(() => {
+        if (!payload?.building || (payload?.dates?.length || 0) > 0) return;
+        const timer = setTimeout(() => fetchLeaders(false), 5000);
+        return () => clearTimeout(timer);
+    }, [payload?.building, payload?.dates?.length, fetchLeaders]);
 
     const sortedGroups = useMemo(() => {
         const list = payload?.groups ? [...payload.groups] : [];
@@ -431,7 +447,17 @@ export default function SectorLeadersRace() {
             </Typography>
 
             {/* Chart Area */}
-            {loading && !payload ? (
+            {payload?.building && (payload?.dates?.length || 0) === 0 ? (
+                <Box sx={{ height: 320, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1.5 }}>
+                    <CircularProgress size={26} sx={{ color: '#18181b' }} />
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#18181b' }}>
+                        Syncing static daily sector history in background (one-time per day, like MM)...
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                        Subsequent loads are instant. Auto-checking in 5s.
+                    </Typography>
+                </Box>
+            ) : loading && !payload ? (
                 <Box sx={{ height: 360, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1.5 }}>
                     <CircularProgress size={28} sx={{ color: '#18181b' }} />
                     <Typography variant="caption" color="text.secondary">
