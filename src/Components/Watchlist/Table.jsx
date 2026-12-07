@@ -35,6 +35,7 @@ const columnMapping = {
   'avgValueVolume21d': 'avgValueVolume21d',
   currentMinuteVolume: 'currentMinuteVolume',
   'Move Value (Cr)': 'tradedValue',
+  'Scan Time': 'scanTime',
 };
 
 const initialfilterModel = {
@@ -537,6 +538,24 @@ const WatchList = ({
         renderCell: (params) => {
           const val = params.value;
           return <span>{val > 0 ? val.toFixed(2) : '-'}</span>;
+        }
+      },
+      {
+        field: "scanTime",
+        headerName: "Scan Time",
+        width: 90,
+        type: 'number',
+        valueGetter: (_value, row) => {
+          if (!row?.scanTime) return null;
+          const d = new Date(row.scanTime);
+          if (Number.isNaN(d.getTime())) return null;
+          return d.getHours() * 100 + d.getMinutes();
+        },
+        renderCell: (params) => {
+          if (params.value == null) return <span>-</span>;
+          const hh = String(Math.floor(params.value / 100)).padStart(2, '0');
+          const mm = String(params.value % 100).padStart(2, '0');
+          return <span style={{ fontVariantNumeric: 'tabular-nums' }}>{hh}:{mm}</span>;
         }
       },
       { field: "sector", headerName: "Sector", width: 160 },

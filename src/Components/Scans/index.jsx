@@ -541,10 +541,17 @@ const Scans = () => {
             field: 'createdAt',
             headerName: 'Time',
             width: 90,
-            valueFormatter: (value) => {
-                const actualValue = value?.value !== undefined ? value.value : value;
-                if (!actualValue) return '';
-                return moment(actualValue).format('h:mm a');
+            type: 'number',
+            valueGetter: (_value, row) => {
+                const ts = row?.createdAt || row?.currentTs;
+                if (!ts) return null;
+                const m = moment(ts);
+                return m.isValid() ? m.hours() * 100 + m.minutes() : null;
+            },
+            renderCell: (params) => {
+                const ts = params.row?.createdAt || params.row?.currentTs;
+                if (!ts) return '';
+                return moment(ts).format('HH:mm');
             }
         },
     ];

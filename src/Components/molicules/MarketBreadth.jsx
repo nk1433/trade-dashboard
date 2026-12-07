@@ -321,6 +321,62 @@ const columns = [
     )
   },
   {
+    field: 'strongStartRatio',
+    headerName: 'SS %',
+    width: 82,
+    type: 'number',
+    align: 'center',
+    headerAlign: 'center',
+    valueGetter: (_value, row) => row?.strongStartRatio ?? (row?.totalStocks > 0 ? (row?.strongStartCount ?? 0) / row.totalStocks : 0),
+    renderCell: (params) => (
+      <div style={cellBaseStyle}>{((params.value ?? 0) * 100).toFixed(2)}%</div>
+    )
+  },
+  {
+    field: 'gapUpCount',
+    headerName: 'Gap Up',
+    width: 78,
+    type: 'number',
+    align: 'center',
+    headerAlign: 'center',
+    renderCell: (params) => (
+      <div style={cellBaseStyle}>{params.value ?? 0}</div>
+    )
+  },
+  {
+    field: 'gapUpRatio',
+    headerName: 'Gap Up %',
+    width: 82,
+    type: 'number',
+    align: 'center',
+    headerAlign: 'center',
+    renderCell: (params) => (
+      <div style={cellBaseStyle}>{((params.value ?? 0) * 100).toFixed(2)}%</div>
+    )
+  },
+  {
+    field: 'gapDownCount',
+    headerName: 'Gap Dn',
+    width: 78,
+    type: 'number',
+    align: 'center',
+    headerAlign: 'center',
+    renderCell: (params) => (
+      <div style={cellBaseStyle}>{params.value ?? 0}</div>
+    )
+  },
+  {
+    field: 'gapDownRatio',
+    headerName: 'Gap Dn %',
+    width: 82,
+    type: 'number',
+    align: 'center',
+    headerAlign: 'center',
+    renderCell: (params) => (
+      <div style={cellBaseStyle}>{((params.value ?? 0) * 100).toFixed(2)}%</div>
+    )
+  },
+  {
     field: 'dollarBOCount',
     headerName: '$',
     width: 75,
@@ -812,6 +868,11 @@ const MarketBreadthTable = () => {
               { field: 'strongCloseDownCount' },
               { field: 'strongCloseDownRatio' },
               { field: 'strongStartCount' },
+              { field: 'strongStartRatio' },
+              { field: 'gapUpCount' },
+              { field: 'gapUpRatio' },
+              { field: 'gapDownCount' },
+              { field: 'gapDownRatio' },
               { field: 'up25PctQuarter' },
               { field: 'down25PctQuarter' },
             ],

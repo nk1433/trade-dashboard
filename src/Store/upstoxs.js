@@ -438,15 +438,19 @@ export const fetchAndCalculateInitialMetrics = createAsyncThunk('Orders/fetchAnd
                 const baseMetric = metrics.metrics[ik]; // the calculated baseline metric
 
                 if (baseMetric) {
-                    if (scan.scanType === 'newHigh') prePopulated.newHighs[ik] = baseMetric;
-                    if (scan.scanType === '4PercentBO') prePopulated.bullishMB[ik] = baseMetric;
-                    if (scan.scanType === '4PercentBD') prePopulated.bearishMB[ik] = baseMetric;
-                    if (scan.scanType === 'sltbBO') prePopulated.bullishSLTB[ik] = baseMetric;
-                    if (scan.scanType === 'sltbBD') prePopulated.bearishSLTB[ik] = baseMetric;
-                    if (scan.scanType === 'dollarBO') prePopulated.dollar[ik] = baseMetric;
-                    if (scan.scanType === 'dollarBD') prePopulated.bearishDollar[ik] = baseMetric;
-                    if (scan.scanType === 'bullishReversal') prePopulated.bullishReversal[ik] = baseMetric;
-                    if (scan.scanType === 'bullishAnts') prePopulated.bullishAnts[ik] = baseMetric;
+                    const entryWithTime = {
+                        ...baseMetric,
+                        scanTime: scan.createdAt || scan.currentTs || null,
+                    };
+                    if (scan.scanType === 'newHigh') prePopulated.newHighs[ik] = entryWithTime;
+                    if (scan.scanType === '4PercentBO') prePopulated.bullishMB[ik] = entryWithTime;
+                    if (scan.scanType === '4PercentBD') prePopulated.bearishMB[ik] = entryWithTime;
+                    if (scan.scanType === 'sltbBO') prePopulated.bullishSLTB[ik] = entryWithTime;
+                    if (scan.scanType === 'sltbBD') prePopulated.bearishSLTB[ik] = entryWithTime;
+                    if (scan.scanType === 'dollarBO') prePopulated.dollar[ik] = entryWithTime;
+                    if (scan.scanType === 'dollarBD') prePopulated.bearishDollar[ik] = entryWithTime;
+                    if (scan.scanType === 'bullishReversal') prePopulated.bullishReversal[ik] = entryWithTime;
+                    if (scan.scanType === 'bullishAnts') prePopulated.bullishAnts[ik] = entryWithTime;
                 }
             });
             console.log(`Pre-populated historical scans for ${targetDate}:`, prePopulated);
@@ -542,30 +546,29 @@ const orders = createSlice({
                 dollar, bearishDollar,
             } = action.payload || {};
 
+            const mergeScanEntries = (target, incoming) => {
+                if (!incoming || Object.keys(incoming).length === 0) return;
+                const now = Date.now();
+                for (const [ik, val] of Object.entries(incoming)) {
+                    if (!val) continue;
+                    const existingTime = target[ik]?.scanTime;
+                    target[ik] = {
+                        ...val,
+                        scanTime: existingTime || val.scanTime || val.currentTs || val.createdAt || now,
+                    };
+                }
+            };
+
             if (metrics && Object.keys(metrics).length > 0) {
                 Object.assign(state.orderMetrics, metrics);
             }
-            if (bullishMB && Object.keys(bullishMB).length > 0) {
-                Object.assign(state.bullishBurst, bullishMB);
-            }
-            if (bearishMB && Object.keys(bearishMB).length > 0) {
-                Object.assign(state.bearishBurst, bearishMB);
-            }
-            if (bullishSLTB && Object.keys(bullishSLTB).length > 0) {
-                Object.assign(state.bullishSLTB, bullishSLTB);
-            }
-            if (bearishSLTB && Object.keys(bearishSLTB).length > 0) {
-                Object.assign(state.bearishSLTB, bearishSLTB);
-            }
-            if (bullishAnts && Object.keys(bullishAnts).length > 0) {
-                Object.assign(state.bullishAnts, bullishAnts);
-            }
-            if (dollar && Object.keys(dollar).length > 0) {
-                Object.assign(state.dollar, dollar);
-            }
-            if (bearishDollar && Object.keys(bearishDollar).length > 0) {
-                Object.assign(state.bearishDollar, bearishDollar);
-            }
+            mergeScanEntries(state.bullishBurst, bullishMB);
+            mergeScanEntries(state.bearishBurst, bearishMB);
+            mergeScanEntries(state.bullishSLTB, bullishSLTB);
+            mergeScanEntries(state.bearishSLTB, bearishSLTB);
+            mergeScanEntries(state.bullishAnts, bullishAnts);
+            mergeScanEntries(state.dollar, dollar);
+            mergeScanEntries(state.bearishDollar, bearishDollar);
         },
         appendWormPoint(state, action) {
             state.wormSeries.push(action.payload);
@@ -584,67 +587,76 @@ const orders = createSlice({
             state.liveFeed.unshift(action.payload);
         },
         setBullishMB(state, action) {
-            const newMetrics = action.payload;
-            state.bullishBurst = {
-                ...state.bullishBurst,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.bullishBurst[ik] = { ...val, scanTime: state.bullishBurst[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setBearishMB(state, action) {
-            const newMetrics = action.payload;
-            state.bearishBurst = {
-                ...state.bearishBurst,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.bearishBurst[ik] = { ...val, scanTime: state.bearishBurst[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setBullishSLTB(state, action) {
-            const newMetrics = action.payload;
-            state.bullishSLTB = {
-                ...state.bullishSLTB,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.bullishSLTB[ik] = { ...val, scanTime: state.bullishSLTB[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setBearishSLTB(state, action) {
-            const newMetrics = action.payload;
-            state.bearishSLTB = {
-                ...state.bearishSLTB,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.bearishSLTB[ik] = { ...val, scanTime: state.bearishSLTB[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setBullishAnts(state, action) {
-            const newMetrics = action.payload;
-            state.bullishAnts = {
-                ...state.bullishAnts,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.bullishAnts[ik] = { ...val, scanTime: state.bullishAnts[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setDollarBo(state, action) {
-            const newMetrics = action.payload;
-            state.dollar = {
-                ...state.dollar,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.dollar[ik] = { ...val, scanTime: state.dollar[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setBearishDollarBo(state, action) {
-            const newMetrics = action.payload;
-            state.bearishDollar = {
-                ...state.bearishDollar,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.bearishDollar[ik] = { ...val, scanTime: state.bearishDollar[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setNewHighs(state, action) {
-            const newMetrics = action.payload;
-            state.newHighs = {
-                ...state.newHighs,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.newHighs[ik] = { ...val, scanTime: state.newHighs[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         setBullishReversal(state, action) {
-            const newMetrics = action.payload;
-            state.bullishReversal = {
-                ...state.bullishReversal,
-                ...newMetrics,
-            };
+            const newMetrics = action.payload || {};
+            const now = Date.now();
+            for (const [ik, val] of Object.entries(newMetrics)) {
+                if (!val) continue;
+                state.bullishReversal[ik] = { ...val, scanTime: state.bullishReversal[ik]?.scanTime || val.scanTime || val.currentTs || val.createdAt || now };
+            }
         },
         resetMetrics(state) {
             state.orderMetrics = {};
