@@ -15,6 +15,7 @@ import { computeWormSnapshot } from '../../../utils/wormMetrics';
 import IndustryVolumeShockers from './IndustryVolumeShockers';
 import TopVolumeShockers from './TopVolumeShockers';
 import SectorPriceMove from './SectorPriceMove';
+import SectorLeadersRace from './SectorLeadersRace';
 
 export default function MarketHighLowWormChart() {
     const dispatch = useDispatch();
@@ -499,11 +500,34 @@ export default function MarketHighLowWormChart() {
                     >
                         <Typography variant="button" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>SECTOR MOVES</Typography>
                     </Box>
+
+                    <Box
+                        onClick={() => setShockerTab('RACE')}
+                        sx={{
+                            px: 4,
+                            py: 1,
+                            borderRadius: 10,
+                            cursor: 'pointer',
+                            bgcolor: shockerTab === 'RACE' ? '#000' : 'transparent',
+                            color: shockerTab === 'RACE' ? '#fff' : '#9e9e9e',
+                            border: '1px solid',
+                            borderColor: shockerTab === 'RACE' ? '#000' : '#e0e0e0',
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                                borderColor: '#000',
+                                color: shockerTab === 'RACE' ? '#fff' : '#000'
+                            }
+                        }}
+                    >
+                        <Typography variant="button" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>LEADERS RACE (1W/1M/3M)</Typography>
+                    </Box>
                 </Box>
 
                 {shockerTab === 'TOP' && <TopVolumeShockers />}
 
                 {shockerTab === 'SECTOR' && <SectorPriceMove />}
+
+                {shockerTab === 'RACE' && <SectorLeadersRace />}
             </Box>
 
         </Container >
