@@ -71,19 +71,21 @@ export const getBars = async (
       }
     } else if (!isIntraday) {
       // Daily/Weekly/Monthly Logic
-      // Instead of a hardcoded 5-year fetch, use the exact dates TradingView requests and cache them.
-      // This prevents fetching 5 years of data on every single pan/scroll event.
-      const apiCacheKey = `${instrumentKey}-${category}-${value}-${requestToStr}-${requestFromStr}`;
+      const historicalToStr = requestToStr > todayStr ? todayStr : requestToStr;
+      const historicalFromStr = requestFromStr > historicalToStr ? historicalToStr : requestFromStr;
+      const apiCacheKey = `${instrumentKey}-${category}-${value}-${historicalToStr}-${historicalFromStr}`;
 
       if (barsCache.has(apiCacheKey)) {
         promises.push(Promise.resolve(barsCache.get(apiCacheKey)));
       } else {
         promises.push(
-          fetchHistoricalData(instrumentKey, category, value, requestFromStr, requestToStr)
+          fetchHistoricalData(instrumentKey, category, value, historicalFromStr, historicalToStr)
             .then(res => {
               if (isValidResponse(res)) {
                 const bars = res.data.data.candles.map(c => transformCandle(c, resolution));
-                barsCache.set(apiCacheKey, bars);
+                if (bars.length > 0) {
+                  barsCache.set(apiCacheKey, bars);
+                }
                 return bars;
               }
               return [];
@@ -132,7 +134,10 @@ export const getBars = async (
     bars = Array.from(uniqueBarsMap.values());
 
     // Filter Range
-    const filteredBars = bars.filter(bar => bar.time >= fromMs && bar.time < toMs);
+    let filteredBars = bars.filter(bar => bar.time >= fromMs && bar.time < toMs);
+    if (periodParams.firstDataRequest && filteredBars.length <= 1 && bars.length > 1) {
+      filteredBars = bars;
+    }
 
     // console.log(`[getBars] Returning ${filteredBars.length} bars.`);
 
