@@ -4,8 +4,10 @@ import { fetchHistoricalData, fetchIntradayData } from "./services/upstoxApiServ
 import { createCacheService } from "./services/cacheService";
 import { subscribeBars as subBars, unsubscribeBars as unsubBars } from "./services/SubscriptionService.js";
 
-// Singleton Cache for this Datafeed instance
-const barsCache = createCacheService(200);
+// Singleton Cache & in-flight deduplication for this Datafeed instance
+const barsCache = createCacheService(300);
+const inFlightHistorical = new Map();
+const inFlightIntraday = new Map();
 
 /**
  * Orchestrator function to fetch and process bars.
@@ -36,6 +38,7 @@ export const getBars = async (
     const includesToday = (requestToStr >= todayStr) || (toMs >= Date.now());
 
     // --- 1. Historical Data (Pre-Today) ---
+    let hadFetchError = false;
     if (isIntraday && requestFromStr < todayStr) {
       let historicalToDate = todayStr; // Exclusive end for API (usually)
 
@@ -70,16 +73,18 @@ export const getBars = async (
         }
       }
     } else if (!isIntraday) {
-      // Daily/Weekly/Monthly Logic
-      const historicalToStr = requestToStr > todayStr ? todayStr : requestToStr;
-      const historicalFromStr = requestFromStr > historicalToStr ? historicalToStr : requestFromStr;
-      const apiCacheKey = `${instrumentKey}-${category}-${value}-${historicalToStr}-${historicalFromStr}`;
+      // Daily/Weekly/Monthly Logic: fetch & cache full 6Y history once per symbol+resolution
+      // so TradingView pan/backfill chunks never trigger repeated Upstox API calls.
+      const historicalToStr = todayStr;
+      const wideFromMs = Date.now() - 6 * 365 * 24 * 60 * 60 * 1000;
+      const historicalFromStr = getISTDate(Math.min(fromMs, wideFromMs));
+      const apiCacheKey = `${instrumentKey}-${category}-${value}-${historicalToStr}`;
 
       if (barsCache.has(apiCacheKey)) {
         promises.push(Promise.resolve(barsCache.get(apiCacheKey)));
       } else {
-        promises.push(
-          fetchHistoricalData(instrumentKey, category, value, historicalFromStr, historicalToStr)
+        if (!inFlightHistorical.has(apiCacheKey)) {
+          const p = fetchHistoricalData(instrumentKey, category, value, historicalFromStr, historicalToStr)
             .then(res => {
               if (isValidResponse(res)) {
                 const bars = res.data.data.candles.map(c => transformCandle(c, resolution));
@@ -91,19 +96,24 @@ export const getBars = async (
               return [];
             })
             .catch(err => {
-              console.error("Daily API Error:", err);
+              hadFetchError = true;
+              console.error("Daily API Error:", err?.response?.status || err.message);
               return [];
             })
-        );
+            .finally(() => {
+              inFlightHistorical.delete(apiCacheKey);
+            });
+          inFlightHistorical.set(apiCacheKey, p);
+        }
+        promises.push(inFlightHistorical.get(apiCacheKey));
       }
     }
 
     // --- 2. Intraday Data (Today) ---
-    // Fetch intraday data to get today's live/closing candle when market is closed or websocket hasn't sent it yet.
-    // We do this for intraday intervals and for Daily ('days') intervals.
     if (includesToday && (isIntraday || category === 'days')) {
-      promises.push(
-        fetchIntradayData(instrumentKey, category, value)
+      const intradayCacheKey = `intraday-${instrumentKey}-${category}-${value}`;
+      if (!inFlightIntraday.has(intradayCacheKey)) {
+        const p = fetchIntradayData(instrumentKey, category, value)
           .then(res => {
             if (isValidResponse(res)) {
               return res.data.data.candles.map(c => transformCandle(c, resolution));
@@ -111,10 +121,15 @@ export const getBars = async (
             return [];
           })
           .catch(err => {
-            console.error("Intraday API Error:", err);
+            console.error("Intraday API Error:", err?.response?.status || err.message);
             return [];
           })
-      );
+          .finally(() => {
+            inFlightIntraday.delete(intradayCacheKey);
+          });
+        inFlightIntraday.set(intradayCacheKey, p);
+      }
+      promises.push(inFlightIntraday.get(intradayCacheKey));
     }
 
     // --- 3. Merge and Return ---
@@ -142,7 +157,9 @@ export const getBars = async (
     // console.log(`[getBars] Returning ${filteredBars.length} bars.`);
 
     const cutoffTime = new Date('2020-01-01').getTime() / 1000;
-    const noData = periodParams.to < cutoffTime;
+    // If we already fetched & cached the full 6Y history and filteredBars is empty (or fetch errored),
+    // signal noData: true so TradingView doesn't spin in an infinite backfill loop.
+    const noData = periodParams.to < cutoffTime || (filteredBars.length === 0) || hadFetchError;
 
     onHistoryCallback(filteredBars, { noData });
 
