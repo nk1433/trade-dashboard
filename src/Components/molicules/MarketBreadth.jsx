@@ -516,7 +516,33 @@ const MarketBreadthTable = () => {
   };
 
   useEffect(() => {
-    dispatch(fetchMarketBreadth());
+    let cancelled = false;
+    const loadAndAutoSync = async () => {
+      try {
+        const rows = await dispatch(fetchMarketBreadth()).unwrap();
+        if (cancelled) return;
+
+        // Auto-sync today's intraday breadth on weekdays after 9:20 AM IST if missing or during market hours
+        const istNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+        const day = istNow.getDay();
+        const mins = istNow.getHours() * 60 + istNow.getMinutes();
+        const isWeekdayAfterOpen = day >= 1 && day <= 5 && mins >= 9 * 60 + 20;
+        const todayIst = istNow.toLocaleDateString('en-CA');
+        const hasTodayRow = Array.isArray(rows) && rows.some((r) => String(r.date).split('T')[0] === todayIst);
+
+        const lastAutoSync = Number(sessionStorage.getItem('mm_last_auto_sync') || 0);
+        const stale = Date.now() - lastAutoSync > 10 * 60 * 1000;
+
+        if (isWeekdayAfterOpen && (!hasTodayRow || (mins <= 15 * 60 + 35 && stale))) {
+          sessionStorage.setItem('mm_last_auto_sync', String(Date.now()));
+          handleDailySync();
+        }
+      } catch {
+        // fetchMarketBreadth handles error state
+      }
+    };
+    loadAndAutoSync();
+    return () => { cancelled = true; };
   }, [dispatch]);
 
   const [isSyncing, setIsSyncing] = useState(false);
