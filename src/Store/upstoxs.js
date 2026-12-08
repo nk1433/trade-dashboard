@@ -740,6 +740,7 @@ const orders = createSlice({
                             scriptName: existing?.scriptName || meta.name || meta.tradingsymbol || '',
                             instrumentKey: ik,
                             ltp: q.ltp,
+                            prevClose,
                             currentDayOpen: open,
                             open,
                             high,

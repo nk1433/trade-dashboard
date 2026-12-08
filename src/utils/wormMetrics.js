@@ -27,8 +27,14 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
       if (ltp === high) newHighCount++;
       if (ltp === low) newLowCount++;
       if (open > 0 && low >= open * 0.99) strongStartCount++;
-      if (prevClose > 0 && open > prevClose) gapUpCount++;
-      else if (prevClose > 0 && open < prevClose) gapDownCount++;
+      if (prevClose > 0) {
+        if (open > prevClose) gapUpCount++;
+        else if (open < prevClose) gapDownCount++;
+      } else {
+        const gapPct = Number(metric.gapPercentage);
+        if (gapPct > 0) gapUpCount++;
+        else if (gapPct < 0) gapDownCount++;
+      }
 
       const turnover = ltp * vol;
       totalTurnover += turnover;

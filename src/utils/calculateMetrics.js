@@ -273,6 +273,7 @@ export const computeMetrics = async (context) => {
     strongStart: currentDayOpen > 0 && lowPrice >= threshold,
     strictStrongStart: currentDayOpen > 0 && lowPrice >= currentDayOpen,
     ltp: ltp,
+    prevClose: previousDayClose,
     sl: currentDayOpen,
     barClosingStrength: Math.round(barClosingStrength),
     isUpDay,
