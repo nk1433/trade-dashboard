@@ -77,7 +77,8 @@ export const updateWatchlistWithMetrics = async (liveFeed, scriptMap, portfolio,
 
         const prevStats = stats[instrumentKey] || {};
         const prevDayVolume = prevStats.prevDayVolume || 0;
-        const prevDayClose = prevStats.lastPrice || 0;
+        const liveCp = Number(script.fullFeed?.marketFF?.ltpc?.cp) || 0;
+        const prevDayClose = liveCp > 0 ? liveCp : (prevStats.lastPrice || 0);
         // Newly added metrics from stats
         const minVolume3d = prevStats.minVolume3d || 0;
         const statsPriceChange = prevStats.priceChange || 0;
@@ -146,7 +147,13 @@ export const updateWatchlistWithMetrics = async (liveFeed, scriptMap, portfolio,
             tradedValue: (currentVolume * currentClose) / 10000000,
         };
 
+        const lttMs = Number(script.fullFeed?.marketFF?.ltpc?.ltt) || 0;
+        const todayIstStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const todayOpenMs = new Date(`${todayIstStr}T09:15:00+05:30`).getTime();
+        const isLiveTradeToday = lttMs === 0 || lttMs >= todayOpenMs;
+
         if (
+            isLiveTradeToday &&
             priceRatio >= 1.04 &&
             currentVolume > prevDayVolume &&
             currentVolume >= 100000
@@ -155,6 +162,7 @@ export const updateWatchlistWithMetrics = async (liveFeed, scriptMap, portfolio,
         }
 
         if (
+            isLiveTradeToday &&
             priceRatio <= 0.96 &&
             currentVolume > prevDayVolume &&
             currentVolume >= 100000
