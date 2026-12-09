@@ -52,6 +52,7 @@ export const computeWormSnapshot = (currentMetrics, scripts) => {
       minute: '2-digit',
       second: '2-digit',
     }),
+    ts: Date.now(),
     newHighs: newHighCount,
     newLows: newLowCount,
     strongStartCount,

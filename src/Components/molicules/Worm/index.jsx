@@ -25,7 +25,7 @@ export default function MarketHighLowWormChart() {
     const theme = useTheme();
 
     // Access live metrics and persistent Worm series from Redux
-    const { orderMetrics, wormSeries: seriesData = [] } = useSelector((state) => state.orders);
+    const { orderMetrics, wormSeries: seriesData = [], wormDate } = useSelector((state) => state.orders);
 
     // Always sync shared persisted Worm history & EOD quotes from backend on open
     useEffect(() => {
@@ -72,6 +72,50 @@ export default function MarketHighLowWormChart() {
     const latestTotal = latestPoint ? latestPoint.turnover : 0;
     const latestUp = latestPoint ? latestPoint.upTurnover : 0;
     const latestDown = latestPoint ? latestPoint.downTurnover : 0;
+
+    // Determine whether Worm data is from Today (Live Market Hours vs Closed) or Previous Session
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const istNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    const istDay = istNow.getDay();
+    const istMins = istNow.getHours() * 60 + istNow.getMinutes();
+    const isMarketHours = istDay >= 1 && istDay <= 5 && istMins >= 9 * 60 + 15 && istMins <= 15 * 60 + 30;
+    const pointDateIst = latestPoint?.ts
+        ? new Date(latestPoint.ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+        : null;
+    const effectiveDate = pointDateIst || wormDate;
+    const isToday = effectiveDate === todayIst;
+    const isLive = isMarketHours && isToday && (!latestPoint?.ts || (Date.now() - latestPoint.ts) < 90000);
+    const lastTimeLabel = latestPoint?.time || '--:--:--';
+
+    let statusLabel = 'LOADING WORM DATA...';
+    let statusDotColor = '#a1a1aa';
+    let statusBg = '#f4f4f5';
+    let statusBorder = '#e4e4e7';
+    let statusTextColor = '#52525b';
+
+    if (latestPoint) {
+        if (isLive) {
+            statusLabel = `LIVE MARKET • TODAY (${lastTimeLabel} IST)`;
+            statusDotColor = '#16a34a';
+            statusBg = '#f0fdf4';
+            statusBorder = '#bbf7d0';
+            statusTextColor = '#166534';
+        } else if (isToday) {
+            statusLabel = isMarketHours
+                ? `TODAY (${effectiveDate}) • WAITING FOR LIVE TICKS (Last: ${lastTimeLabel} IST)`
+                : `TODAY EOD • MARKET CLOSED (Last: ${lastTimeLabel} IST)`;
+            statusDotColor = '#52525b';
+            statusBg = '#f4f4f5';
+            statusBorder = '#d4d4d8';
+            statusTextColor = '#18181b';
+        } else {
+            statusLabel = `PREVIOUS SESSION (${effectiveDate || 'YESTERDAY'}) • ${isMarketHours ? 'SYNCING TODAY...' : 'MARKET CLOSED / PRE-OPEN'} (Last: ${lastTimeLabel} IST)`;
+            statusDotColor = '#d97706';
+            statusBg = '#fffbeb';
+            statusBorder = '#fde68a';
+            statusTextColor = '#92400e';
+        }
+    }
 
     // Calculate Ratio for Progress Bar
     const total = latestHighs + latestLows;
@@ -136,6 +180,53 @@ export default function MarketHighLowWormChart() {
 
     return (
         <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
+            {/* Live vs Previous-Session Status Banner */}
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1.5, mb: 3 }}>
+                <Box
+                    sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 1,
+                        px: 2,
+                        py: 0.6,
+                        borderRadius: 10,
+                        bgcolor: statusBg,
+                        border: '1px solid',
+                        borderColor: statusBorder,
+                    }}
+                >
+                    <Box
+                        sx={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            bgcolor: statusDotColor,
+                            boxShadow: isLive ? '0 0 0 3px rgba(22, 163, 74, 0.25)' : 'none',
+                        }}
+                    />
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: statusTextColor, letterSpacing: 0.5, fontFamily: 'Roboto Mono, monospace' }}>
+                        {statusLabel}
+                    </Typography>
+                </Box>
+                <Box
+                    onClick={() => dispatch(fetchWormData({ refresh: true }))}
+                    sx={{
+                        px: 1.5,
+                        py: 0.55,
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        border: '1px solid #e4e4e7',
+                        bgcolor: '#fff',
+                        color: '#52525b',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        '&:hover': { borderColor: '#18181b', color: '#18181b' },
+                    }}
+                >
+                    SYNC
+                </Box>
+            </Box>
+
             <Grid container spacing={4} justifyContent="center" alignItems="center">
                 <Grid item xs={12} lg={6}>
                     {/* Minimal Header Section */}

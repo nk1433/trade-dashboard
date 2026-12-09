@@ -537,6 +537,7 @@ const orders = createSlice({
         newHighs: [],
         bullishReversal: [],
         wormSeries: [],
+        wormDate: null,
     },
     reducers: {
         applyBatchLiveUpdate(state, action) {
@@ -575,6 +576,7 @@ const orders = createSlice({
             if (state.wormSeries.length > 240) {
                 state.wormSeries = state.wormSeries.slice(-240);
             }
+            state.wormDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         },
         setOrderMetrics(state, action) {
             const newMetrics = action.payload;
@@ -697,7 +699,8 @@ const orders = createSlice({
             state.bullishReversal = bullishReversal;
         });
         builder.addCase(fetchWormData.fulfilled, (state, action) => {
-            const { points = [], latestQuotes = {} } = action.payload || {};
+            const { date = null, points = [], latestQuotes = {} } = action.payload || {};
+            if (date) state.wormDate = date;
 
             if (Array.isArray(points) && points.length > 0) {
                 const lastBackendTs = points[points.length - 1]?.ts || 0;
