@@ -67,6 +67,7 @@ export const useTVChartContainer = () => {
         counts,
         flaggedStocks,
         toggleFlag,
+        addSymbolsToWatchlist,
         clearFlaggedList,
         customLists,
         createCustomList,
@@ -552,6 +553,7 @@ export const useTVChartContainer = () => {
         AVAILABLE_COLUMNS,
         flaggedStocks, // Exposed
         toggleFlag,    // Exposed
+        addSymbolsToWatchlist, // Exposed
         clearFlaggedList, // Exposed
         customLists,
         createCustomList,

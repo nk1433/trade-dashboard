@@ -1,7 +1,8 @@
 import React from "react";
 import {
     Box, Typography, Divider, IconButton, Menu, MenuItem, Checkbox, FormControlLabel,
-    Popover, FormGroup, ListItemIcon, Button
+    Popover, FormGroup, Button, Dialog, DialogTitle, DialogContent, DialogActions,
+    TextField, Autocomplete, Chip, Tabs, Tab, InputAdornment, Select, FormControl, InputLabel
 } from '@mui/material';
 import { useSelector } from 'react-redux';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
@@ -10,6 +11,9 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import FlagIcon from '@mui/icons-material/Flag';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import SearchIcon from '@mui/icons-material/Search';
+import CloseIcon from '@mui/icons-material/Close';
+import CheckIcon from '@mui/icons-material/Check';
 
 import WatchList from "../../Watchlist/Table";
 import OrderPanel from '../../Watchlist/OrderPanel';
@@ -19,6 +23,8 @@ import { useTVChartContainer } from './useTVChartContainer';
 import { styles } from './styles';
 import { ArrowUpward, ArrowDownward } from '@mui/icons-material';
 import moment from "moment";
+import universe from '../../../index/universe.json';
+import { filterAndSortUniverse } from '../../../utils/symbolSearch';
 
 // Colors for the menu items are now handled via LIST_METADATA in useTVChartContainer
 
@@ -44,6 +50,7 @@ const TVChartContainer = () => {
         AVAILABLE_COLUMNS,
         flaggedStocks,
         toggleFlag,
+        addSymbolsToWatchlist,
         clearFlaggedList,
         customLists,
         createCustomList,
@@ -65,6 +72,16 @@ const TVChartContainer = () => {
     const token = useSelector((state) => state.auth?.token);
     const [orderPanelOpen, setOrderPanelOpen] = React.useState(false);
     const [moreAnchorEl, setMoreAnchorEl] = React.useState(null);
+
+    // Switcher Popover state
+    const [listSearch, setListSearch] = React.useState('');
+    const [switcherTab, setSwitcherTab] = React.useState(0); // 0: Scans, 1: Watchlists
+
+    // Add Symbol Dialog state
+    const [addDialogOpen, setAddDialogOpen] = React.useState(false);
+    const [targetWatchlist, setTargetWatchlist] = React.useState('');
+    const [selectedInstruments, setSelectedInstruments] = React.useState([]);
+    const [symbolInput, setSymbolInput] = React.useState('');
 
     // Resizer state
     const [sidePanelWidth, setSidePanelWidth] = React.useState(380);
@@ -110,27 +127,58 @@ const TVChartContainer = () => {
 
     const isFlagList = FLAG_KEYS.includes(selectedIndex) || customLists.includes(selectedIndex);
 
-    const handleAddScript = () => {
-        if (isFlagList) {
-            const listName = customLists.includes(selectedIndex) ? selectedIndex : selectedIndex.replace('List', '');
-            const input = window.prompt(`Enter script symbols to add to ${listName} list (e.g. RELIANCE, TCS):`);
-            if (input) {
-                const symbols = input.split(/[\n,]+/).map(s => s.trim().toUpperCase()).filter(s => s);
-                let addedCount = 0;
+    const resolveListName = React.useCallback((key) => (
+        customLists.includes(key) ? key : key.replace('List', '')
+    ), [customLists]);
 
-                symbols.forEach(symbol => {
-                    toggleFlag(symbol, listName);
-                    addedCount++;
-                });
+    const availableWatchlists = React.useMemo(() => [
+        ...FLAG_KEYS.map((key) => ({
+            value: key.replace('List', ''),
+            label: LIST_METADATA[key]?.label || key,
+            color: LIST_METADATA[key]?.color || 'gray',
+            isCustom: false,
+        })),
+        ...customLists.map((name) => ({
+            value: name,
+            label: name,
+            color: 'gray',
+            isCustom: true,
+        })),
+    ], [customLists, LIST_METADATA, FLAG_KEYS]);
 
-                if (addedCount > 0 && symbols.length > 1) {
-                    // Optional: show success for multiple adds, or just fail silently since it's instant
-                }
-            }
-        } else {
-            window.alert("Please select a flagged or custom list to add a script manually.");
+    React.useEffect(() => {
+        if (openMenu) {
+            setListSearch('');
+            setSwitcherTab(isFlagList ? 1 : 0);
         }
+    }, [openMenu, isFlagList]);
+
+    const handleAddScript = () => {
+        const defaultTarget = isFlagList
+            ? resolveListName(selectedIndex)
+            : (customLists[0] || 'red');
+        setTargetWatchlist(defaultTarget);
+        setSelectedInstruments([]);
+        setSymbolInput('');
+        setAddDialogOpen(true);
     };
+
+    const handleConfirmAddScripts = () => {
+        if (!targetWatchlist || selectedInstruments.length === 0) return;
+        const symbols = selectedInstruments
+            .map((inst) => inst.tradingsymbol)
+            .filter(Boolean);
+        if (symbols.length > 0) {
+            addSymbolsToWatchlist(symbols, targetWatchlist);
+        }
+        setAddDialogOpen(false);
+        setSelectedInstruments([]);
+        setSymbolInput('');
+    };
+
+    const universeOptions = React.useMemo(() => {
+        return filterAndSortUniverse(universe, symbolInput, 60);
+    }, [symbolInput]);
 
     const handleClearList = () => {
         if (isFlagList) {
@@ -358,37 +406,156 @@ const TVChartContainer = () => {
                             </Box>
                             <KeyboardArrowDownIcon fontSize="small" color="action" />
                         </Box>
-                        <Menu
+                        <Popover
                             anchorEl={anchorEl}
                             open={openMenu}
                             onClose={() => handleMenuClose(null)}
-                            MenuListProps={{ dense: true }}
-                            PaperProps={{ sx: { maxHeight: 400, width: 250 } }}
+                            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                            transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+                            PaperProps={{
+                                sx: {
+                                    width: 340,
+                                    maxHeight: 460,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    borderRadius: 2,
+                                    overflow: 'hidden',
+                                }
+                            }}
                         >
-                            <MenuItem onClick={() => handleMenuClose('all')}>All Symbols ({counts.all})</MenuItem>
-                            <MenuItem onClick={() => handleMenuClose('holdings')}>Holdings ({counts.holdings || 0})</MenuItem>
-                            <Divider />
-                            {/* Scan Lists */}
-                            {SCAN_KEYS.map(key => (
-                                <MenuItem key={key} onClick={() => handleMenuClose(key)}>
-                                    {renderScanLabel(key)}
-                                </MenuItem>
-                            ))}
-                            <Divider />
+                            {/* Quick Search */}
+                            <Box sx={{ p: 1, borderBottom: '1px solid var(--border-color)' }}>
+                                <TextField
+                                    size="small"
+                                    fullWidth
+                                    autoFocus
+                                    value={listSearch}
+                                    onChange={(e) => setListSearch(e.target.value)}
+                                    placeholder="Filter scans & watchlists..."
+                                    InputProps={{
+                                        startAdornment: (
+                                            <InputAdornment position="start">
+                                                <SearchIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                                            </InputAdornment>
+                                        ),
+                                        endAdornment: listSearch ? (
+                                            <InputAdornment position="end">
+                                                <IconButton size="small" onClick={() => setListSearch('')}>
+                                                    <CloseIcon sx={{ fontSize: 14 }} />
+                                                </IconButton>
+                                            </InputAdornment>
+                                        ) : null,
+                                    }}
+                                    sx={{ '& .MuiInputBase-root': { fontSize: '0.8rem', height: 32 } }}
+                                />
+                                {/* Pinned Quick Views */}
+                                <Box sx={{ display: 'flex', gap: 0.75, mt: 1 }}>
+                                    <Chip
+                                        label={`All Symbols (${counts.all || 0})`}
+                                        size="small"
+                                        clickable
+                                        onClick={() => handleMenuClose('all')}
+                                        color={selectedIndex === 'all' ? 'primary' : 'default'}
+                                        variant={selectedIndex === 'all' ? 'filled' : 'outlined'}
+                                        sx={{ flex: 1, fontSize: '0.75rem', fontWeight: 600 }}
+                                    />
+                                    <Chip
+                                        label={`Holdings (${counts.holdings || 0})`}
+                                        size="small"
+                                        clickable
+                                        onClick={() => handleMenuClose('holdings')}
+                                        color={selectedIndex === 'holdings' ? 'primary' : 'default'}
+                                        variant={selectedIndex === 'holdings' ? 'filled' : 'outlined'}
+                                        sx={{ flex: 1, fontSize: '0.75rem', fontWeight: 600 }}
+                                    />
+                                </Box>
+                            </Box>
 
-                            {/* Flag Lists */}
-                            {FLAG_KEYS.filter(listKey => counts[listKey] >= 1).map(listKey => (
-                                <MenuItem key={listKey} onClick={() => handleMenuClose(listKey)}>
-                                    {renderScanLabel(listKey)}
-                                </MenuItem>
-                            ))}
-                            {/* Custom Lists */}
-                            {customLists.map(listKey => (
-                                <MenuItem key={listKey} onClick={() => handleMenuClose(listKey)}>
-                                    {renderScanLabel(listKey)}
-                                </MenuItem>
-                            ))}
-                        </Menu>
+                            {listSearch.trim() ? (
+                                <Box sx={{ overflowY: 'auto', py: 0.5, maxHeight: 330 }}>
+                                    {[...SCAN_KEYS, ...FLAG_KEYS, ...customLists]
+                                        .filter((key) => {
+                                            const label = LIST_METADATA[key]?.label || LIST_METADATA[key]?.shortLabel || key;
+                                            return label.toLowerCase().includes(listSearch.trim().toLowerCase());
+                                        })
+                                        .map((key) => (
+                                            <MenuItem
+                                                key={key}
+                                                selected={selectedIndex === key}
+                                                onClick={() => handleMenuClose(key)}
+                                                sx={{ py: 0.75, display: 'flex', justifyContent: 'space-between' }}
+                                            >
+                                                {renderScanLabel(key)}
+                                                {selectedIndex === key && <CheckIcon fontSize="small" color="primary" />}
+                                            </MenuItem>
+                                        ))}
+                                </Box>
+                            ) : (
+                                <>
+                                    <Tabs
+                                        value={switcherTab}
+                                        onChange={(_, val) => setSwitcherTab(val)}
+                                        variant="fullWidth"
+                                        sx={{ minHeight: 34, borderBottom: '1px solid var(--border-color)' }}
+                                    >
+                                        <Tab label={`Scans (${SCAN_KEYS.length})`} sx={{ minHeight: 34, py: 0.5, fontSize: '0.75rem', textTransform: 'none', fontWeight: 600 }} />
+                                        <Tab label={`Watchlists (${FLAG_KEYS.filter(k => counts[k] >= 1).length + customLists.length})`} sx={{ minHeight: 34, py: 0.5, fontSize: '0.75rem', textTransform: 'none', fontWeight: 600 }} />
+                                    </Tabs>
+
+                                    <Box sx={{ overflowY: 'auto', py: 0.5, maxHeight: 300 }}>
+                                        {switcherTab === 0 ? (
+                                            SCAN_KEYS.map((key) => (
+                                                <MenuItem
+                                                    key={key}
+                                                    selected={selectedIndex === key}
+                                                    onClick={() => handleMenuClose(key)}
+                                                    sx={{ py: 0.75, display: 'flex', justifyContent: 'space-between' }}
+                                                >
+                                                    {renderScanLabel(key)}
+                                                    {selectedIndex === key && <CheckIcon fontSize="small" color="primary" />}
+                                                </MenuItem>
+                                            ))
+                                        ) : (
+                                            <>
+                                                {FLAG_KEYS.filter(listKey => counts[listKey] >= 1).map((listKey) => (
+                                                    <MenuItem
+                                                        key={listKey}
+                                                        selected={selectedIndex === listKey}
+                                                        onClick={() => handleMenuClose(listKey)}
+                                                        sx={{ py: 0.75, display: 'flex', justifyContent: 'space-between' }}
+                                                    >
+                                                        {renderScanLabel(listKey)}
+                                                        {selectedIndex === listKey && <CheckIcon fontSize="small" color="primary" />}
+                                                    </MenuItem>
+                                                ))}
+                                                {customLists.length > 0 && FLAG_KEYS.some(k => counts[k] >= 1) && <Divider sx={{ my: 0.5 }} />}
+                                                {customLists.map((listKey) => (
+                                                    <MenuItem
+                                                        key={listKey}
+                                                        selected={selectedIndex === listKey}
+                                                        onClick={() => handleMenuClose(listKey)}
+                                                        sx={{ py: 0.75, display: 'flex', justifyContent: 'space-between' }}
+                                                    >
+                                                        {renderScanLabel(listKey)}
+                                                        {selectedIndex === listKey && <CheckIcon fontSize="small" color="primary" />}
+                                                    </MenuItem>
+                                                ))}
+                                                <Divider sx={{ my: 0.5 }} />
+                                                <MenuItem
+                                                    onClick={() => {
+                                                        handleMenuClose(null);
+                                                        handleCreateCustomList();
+                                                    }}
+                                                    sx={{ py: 0.75, color: 'primary.main', fontWeight: 600, fontSize: '0.82rem' }}
+                                                >
+                                                    <AddIcon fontSize="small" sx={{ mr: 0.75 }} /> Create New Watchlist
+                                                </MenuItem>
+                                            </>
+                                        )}
+                                    </Box>
+                                </>
+                            )}
+                        </Popover>
 
                         <Box>
                             {isFlagList && (
@@ -484,6 +651,113 @@ const TVChartContainer = () => {
                 tradingMode={tradingMode}
                 token={token}
             />
+
+            {/* Add Symbol Dialog (supports symbol + company name + typo tolerance) */}
+            <Dialog
+                open={addDialogOpen}
+                onClose={() => setAddDialogOpen(false)}
+                fullWidth
+                maxWidth="sm"
+            >
+                <DialogTitle sx={{ pb: 1, fontWeight: 700, fontSize: '1rem' }}>
+                    Add Symbols to Watchlist
+                </DialogTitle>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '12px !important' }}>
+                    <FormControl size="small" fullWidth>
+                        <InputLabel>Target Watchlist</InputLabel>
+                        <Select
+                            value={targetWatchlist}
+                            label="Target Watchlist"
+                            onChange={(e) => setTargetWatchlist(e.target.value)}
+                        >
+                            {availableWatchlists.map((wl) => (
+                                <MenuItem key={wl.value} value={wl.value}>
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                        <FlagIcon sx={{ color: wl.color, fontSize: 16 }} />
+                                        <Typography variant="body2" sx={{ textTransform: 'capitalize' }}>
+                                            {wl.label}
+                                        </Typography>
+                                    </Box>
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+
+                    <Autocomplete
+                        multiple
+                        autoHighlight
+                        options={universeOptions}
+                        filterOptions={(x) => x}
+                        value={selectedInstruments}
+                        inputValue={symbolInput}
+                        onInputChange={(_, val, reason) => {
+                            if (reason !== 'reset') setSymbolInput(val);
+                        }}
+                        onChange={(_, val) => setSelectedInstruments(val)}
+                        getOptionLabel={(opt) => `${opt.tradingsymbol} — ${opt.name || ''}`}
+                        isOptionEqualToValue={(opt, val) => opt.tradingsymbol === val.tradingsymbol}
+                        noOptionsText="No matching symbol or company name"
+                        renderTags={(value, getTagProps) =>
+                            value.map((option, index) => (
+                                <Chip
+                                    key={option.tradingsymbol}
+                                    size="small"
+                                    label={option.tradingsymbol}
+                                    {...getTagProps({ index })}
+                                />
+                            ))
+                        }
+                        renderOption={(props, option) => {
+                            const optionProps = { ...props };
+                            delete optionProps.key;
+                            const existingFlags = flaggedStocks[option.tradingsymbol] || [];
+                            const alreadyInList = Array.isArray(existingFlags)
+                                ? existingFlags.includes(targetWatchlist)
+                                : existingFlags === targetWatchlist;
+                            return (
+                                <li key={option.tradingsymbol} {...optionProps}>
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: 1 }}>
+                                        <Box sx={{ minWidth: 0 }}>
+                                            <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                                                {option.tradingsymbol}
+                                            </Typography>
+                                            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                                                {option.name}{option.sector ? ` • ${option.sector}` : ''}
+                                            </Typography>
+                                        </Box>
+                                        {alreadyInList && (
+                                            <Chip label="In list" size="small" sx={{ height: 20, fontSize: '0.68rem' }} />
+                                        )}
+                                    </Box>
+                                </li>
+                            );
+                        }}
+                        renderInput={(params) => (
+                            <TextField
+                                {...params}
+                                autoFocus
+                                size="small"
+                                label="Search by symbol or company name"
+                                placeholder="e.g. Reliance, Tata Motors, ANTHEM..."
+                            />
+                        )}
+                    />
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={() => setAddDialogOpen(false)} size="small" color="inherit">
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={handleConfirmAddScripts}
+                        variant="contained"
+                        size="small"
+                        disabled={!targetWatchlist || selectedInstruments.length === 0}
+                        sx={{ bgcolor: '#000', '&:hover': { bgcolor: '#333' } }}
+                    >
+                        Add {selectedInstruments.length > 0 ? `(${selectedInstruments.length})` : ''}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </Box>
     );
 };

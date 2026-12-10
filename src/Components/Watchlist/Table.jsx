@@ -4,10 +4,13 @@ import { DataGrid, GridLogicOperator, useGridApiRef } from '@mui/x-data-grid';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import CloseIcon from '@mui/icons-material/Close';
+import SearchIcon from '@mui/icons-material/Search';
+import InputAdornment from '@mui/material/InputAdornment';
 import { useDispatch, useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
 import { updatePaperHoldingsLTP, executePaperOrder, updatePaperHoldingAsync } from '../../Store/paperTradeSlice';
 import { formatToIndianUnits } from '../../utils';
+import { matchesScriptQuery } from '../../utils/symbolSearch';
 import universe from '../../index/universe.json';
 import OrderPanel from './OrderPanel';
 import TradingViewFinancialsWidget from '../molicules/TradingViewFinancialsWidget';
@@ -54,6 +57,7 @@ const WatchList = ({
   selectedRowId
 }) => {
   const [filterModel, setFilterModel] = useState(initialfilterModel);
+  const [searchQuery, setSearchQuery] = useState('');
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [orderPanelOpen, setOrderPanelOpen] = useState(false);
@@ -869,15 +873,19 @@ const WatchList = ({
     return { universeByKey: byKey, universeBySymbol: bySymbol };
   }, []);
 
-  const rows = useMemo(() => Object.values(scripts).map(metric => {
-    const meta = universeByKey[metric.instrumentKey] || universeBySymbol[metric.symbol];
-    return {
-      id: metric.instrumentKey || metric.symbol,
-      ...metric,
-      sector: metric.sector || meta?.sector || '-',
-      industry: metric.industry || meta?.industry || '-',
-    };
-  }), [scripts, universeByKey, universeBySymbol]);
+  const rows = useMemo(() => {
+    const mapped = Object.values(scripts).map(metric => {
+      const meta = universeByKey[metric.instrumentKey] || universeBySymbol[metric.symbol];
+      return {
+        id: metric.instrumentKey || metric.symbol,
+        ...metric,
+        sector: metric.sector || meta?.sector || '-',
+        industry: metric.industry || meta?.industry || '-',
+      };
+    });
+    if (!searchQuery.trim()) return mapped;
+    return mapped.filter((row) => matchesScriptQuery(row, searchQuery));
+  }, [scripts, universeByKey, universeBySymbol, searchQuery]);
 
   // Handle column visibility
   // Force 'flag' to be visible if it exists in columns.
@@ -891,6 +899,48 @@ const WatchList = ({
 
   return (
     <div className="geist-card" style={{ padding: 0, overflow: 'hidden', height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <Box sx={{
+        px: compact ? 1 : 1.5,
+        py: compact ? 0.6 : 1,
+        borderBottom: '1px solid var(--border-color)',
+        bgcolor: 'var(--bg-primary)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+      }}>
+        <TextField
+          size="small"
+          fullWidth
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search symbol or company name..."
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+              </InputAdornment>
+            ),
+            endAdornment: searchQuery ? (
+              <InputAdornment position="end">
+                <IconButton size="small" onClick={() => setSearchQuery('')} edge="end" aria-label="clear search">
+                  <CloseIcon sx={{ fontSize: 14 }} />
+                </IconButton>
+              </InputAdornment>
+            ) : null,
+          }}
+          sx={{
+            '& .MuiInputBase-root': {
+              fontSize: compact ? '0.75rem' : '0.85rem',
+              height: compact ? 28 : 34,
+            },
+          }}
+        />
+        {searchQuery && (
+          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap', fontSize: '0.72rem' }}>
+            {rows.length}
+          </Typography>
+        )}
+      </Box>
       <DataGrid
         apiRef={apiRef}
         filterModel={filterModel}
