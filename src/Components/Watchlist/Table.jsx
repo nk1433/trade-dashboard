@@ -1,10 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Box, IconButton, Tooltip, Snackbar, Alert, Typography, Popover, Button, Chip, Drawer, Tabs, Tab, TextField, Divider } from '@mui/material';
+import { Box, IconButton, Tooltip, Snackbar, Alert, Typography, Popover, Button, Chip, Drawer, Tabs, Tab, TextField, Divider, Select, MenuItem } from '@mui/material';
 import { DataGrid, GridLogicOperator, useGridApiRef } from '@mui/x-data-grid';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useDispatch, useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
@@ -58,6 +60,7 @@ const WatchList = ({
 }) => {
   const [filterModel, setFilterModel] = useState(initialfilterModel);
   const [searchQuery, setSearchQuery] = useState('');
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 25 });
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [orderPanelOpen, setOrderPanelOpen] = useState(false);
@@ -887,6 +890,15 @@ const WatchList = ({
     return mapped.filter((row) => matchesScriptQuery(row, searchQuery));
   }, [scripts, universeByKey, universeBySymbol, searchQuery]);
 
+  const totalPages = Math.max(1, Math.ceil(rows.length / paginationModel.pageSize));
+  const safePage = Math.min(paginationModel.page, totalPages - 1);
+  const startRow = rows.length === 0 ? 0 : safePage * paginationModel.pageSize + 1;
+  const endRow = Math.min((safePage + 1) * paginationModel.pageSize, rows.length);
+
+  useEffect(() => {
+    setPaginationModel((prev) => (prev.page === 0 ? prev : { ...prev, page: 0 }));
+  }, [searchQuery]);
+
   // Handle column visibility
   // Force 'flag' to be visible if it exists in columns.
   const columnVisibilityModel = visibleColumns
@@ -945,19 +957,20 @@ const WatchList = ({
         apiRef={apiRef}
         filterModel={filterModel}
         onFilterModelChange={setFilterModel}
-        initialState={{
-          pagination: { paginationModel: { pageSize: 25 } },
-        }}
+        paginationModel={{ ...paginationModel, page: safePage }}
+        onPaginationModelChange={setPaginationModel}
+        hideFooter
         rows={rows}
         columns={columns}
         getRowId={row => row.id}
-        pageSizeOptions={[5, 10, 25, 100]}
+        pageSizeOptions={[5, 10, 25, 50, 100]}
         columnVisibilityModel={columnVisibilityModel}
         getRowClassName={(params) => params.row.id === selectedRowId ? 'selected-row' : ''}
         onRowClick={onRowClick ? (params) => onRowClick(params.row) : undefined}
         density={compact ? "compact" : "standard"}
         sx={{
           flex: 1,
+          minHeight: 0,
           border: 'none',
           fontSize: '0.8rem', // Slimmer text
           '& .MuiDataGrid-cell': {
@@ -983,6 +996,80 @@ const WatchList = ({
           }
         }}
       />
+      {/* Dedicated pagination bar separated from DataGrid horizontal scrollbar */}
+      <Box
+        sx={{
+          px: compact ? 1 : 1.5,
+          py: 0.75,
+          borderTop: '1px solid var(--border-color)',
+          bgcolor: 'var(--bg-primary)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1,
+          flexShrink: 0,
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+          <Select
+            size="small"
+            value={paginationModel.pageSize}
+            onChange={(e) => setPaginationModel({ page: 0, pageSize: Number(e.target.value) })}
+            sx={{
+              fontSize: '0.72rem',
+              height: 28,
+              '& .MuiSelect-select': { py: 0.25, px: 1 },
+            }}
+          >
+            {[10, 25, 50, 100].map((size) => (
+              <MenuItem key={size} value={size} sx={{ fontSize: '0.78rem' }}>
+                {size} / pg
+              </MenuItem>
+            ))}
+          </Select>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', whiteSpace: 'nowrap' }}>
+            {startRow}–{endRow} of {rows.length}
+          </Typography>
+        </Box>
+
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={safePage <= 0}
+            onClick={() => setPaginationModel((prev) => ({ ...prev, page: Math.max(0, safePage - 1) }))}
+            aria-label="Previous page"
+            sx={{
+              minWidth: 34,
+              height: 30,
+              px: 0.5,
+              borderColor: 'var(--border-color)',
+              color: 'text.primary',
+            }}
+          >
+            <ChevronLeftIcon fontSize="small" />
+          </Button>
+          <Typography variant="caption" sx={{ fontSize: '0.72rem', fontWeight: 600, px: 0.5, whiteSpace: 'nowrap' }}>
+            {safePage + 1} / {totalPages}
+          </Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={safePage >= totalPages - 1}
+            onClick={() => setPaginationModel((prev) => ({ ...prev, page: Math.min(totalPages - 1, safePage + 1) }))}
+            aria-label="Next page"
+            sx={{
+              minWidth: 34,
+              height: 30,
+              px: 0.5,
+              borderColor: 'var(--border-color)',
+              color: 'text.primary',
+            }}
+          >
+            <ChevronRightIcon fontSize="small" />
+          </Button>
+        </Box>
+      </Box>
       <Snackbar
         open={snackbarOpen}
         autoHideDuration={5000}
