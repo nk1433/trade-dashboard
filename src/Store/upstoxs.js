@@ -581,8 +581,8 @@ const orders = createSlice({
         },
         appendWormPoint(state, action) {
             state.wormSeries.push(action.payload);
-            if (state.wormSeries.length > 240) {
-                state.wormSeries = state.wormSeries.slice(-240);
+            if (state.wormSeries.length > 1500) {
+                state.wormSeries = state.wormSeries.slice(-1500);
             }
             state.wormDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         },
@@ -713,7 +713,7 @@ const orders = createSlice({
             if (Array.isArray(points) && points.length > 0) {
                 const lastBackendTs = points[points.length - 1]?.ts || 0;
                 const newerLocal = (state.wormSeries || []).filter((p) => (p.ts || 0) > lastBackendTs);
-                state.wormSeries = [...points, ...newerLocal].slice(-240);
+                state.wormSeries = [...points, ...newerLocal].slice(-1500);
             }
 
             if (latestQuotes && typeof latestQuotes === 'object') {

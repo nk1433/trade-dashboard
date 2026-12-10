@@ -6,23 +6,21 @@ import {
     Container,
     Box,
     Paper,
-    useTheme,
-    Grid,
+    Chip,
 } from "@mui/material";
 import universe from '../../../index/universe.json';
 import { appendWormPoint, fetchWormData } from '../../../Store/upstoxs';
 import { computeWormSnapshot } from '../../../utils/wormMetrics';
-import IndustryVolumeShockers from './IndustryVolumeShockers';
 import TopVolumeShockers from './TopVolumeShockers';
 import SectorPriceMove from './SectorPriceMove';
 import SectorLeadersRace from './SectorLeadersRace';
 
 export default function MarketHighLowWormChart() {
     const dispatch = useDispatch();
-    const [turnoverMode, setTurnoverMode] = useState('TOTAL'); // 'TOTAL' | 'UP' | 'DOWN'
+    const [turnoverMode, setTurnoverMode] = useState('BOTH'); // 'BOTH' | 'TOTAL' | 'UP' | 'DOWN'
+    const [chartRange, setChartRange] = useState('FULL'); // 'FULL' | '1H'
     const [shockerTab, setShockerTab] = useState('TOP'); // 'TOP' | 'SECTOR'
-    const [showCharts, setShowCharts] = useState(false);
-    const theme = useTheme();
+    const [showCharts, setShowCharts] = useState(true);
 
     // Access live metrics and persistent Worm series from Redux
     const { orderMetrics, wormSeries: seriesData = [], wormDate } = useSelector((state) => state.orders);
@@ -39,21 +37,40 @@ export default function MarketHighLowWormChart() {
         if (point) dispatch(appendWormPoint(point));
     }, [orderMetrics, seriesData.length, dispatch]);
 
-    const timePoints = useMemo(() => seriesData.map(pt => pt.time), [seriesData]);
-    const newHighSeries = useMemo(() => seriesData.map(pt => pt.newHighs), [seriesData]);
-    const newLowSeries = useMemo(() => seriesData.map(pt => pt.newLows), [seriesData]);
-    const strongStartSeries = useMemo(() => seriesData.map(pt => pt.strongStartCount || 0), [seriesData]);
-    const strongStartPctSeries = useMemo(() => seriesData.map(pt => {
-        const ratio = pt.strongStartRatio ?? (pt.activeCount > 0 ? (pt.strongStartCount || 0) / pt.activeCount : 0);
-        return Number((ratio * 100).toFixed(2));
-    }), [seriesData]);
-    const gapUpPctSeries = useMemo(() => seriesData.map(pt => Number((((pt.gapUpRatio ?? 0) * 100)).toFixed(2))), [seriesData]);
-    const gapDownPctSeries = useMemo(() => seriesData.map(pt => Number((((pt.gapDownRatio ?? 0) * 100)).toFixed(2))), [seriesData]);
+    const chartSeriesData = useMemo(() => {
+        const sliced = chartRange === '1H' ? seriesData.slice(-240) : seriesData;
+        const maxPoints = 240;
+        if (sliced.length <= maxPoints) return sliced;
+        const step = (sliced.length - 1) / (maxPoints - 1);
+        const sampled = [];
+        for (let i = 0; i < maxPoints; i++) {
+            sampled.push(sliced[Math.round(i * step)]);
+        }
+        return sampled;
+    }, [seriesData, chartRange]);
 
-    // Memoize series for charts
-    const turnoverSeries = useMemo(() => seriesData.map(pt => (pt.turnover / 10000000).toFixed(2)), [seriesData]);
-    const upTurnoverSeries = useMemo(() => seriesData.map(pt => (pt.upTurnover / 10000000).toFixed(2)), [seriesData]);
-    const downTurnoverSeries = useMemo(() => seriesData.map(pt => (pt.downTurnover / 10000000).toFixed(2)), [seriesData]);
+    const timePoints = useMemo(() => chartSeriesData.map(pt => (pt.time ? pt.time.slice(0, 5) : '')), [chartSeriesData]);
+    const newHighSeries = useMemo(() => chartSeriesData.map(pt => pt.newHighs), [chartSeriesData]);
+    const newLowSeries = useMemo(() => chartSeriesData.map(pt => pt.newLows), [chartSeriesData]);
+
+    const xAxisConfig = useMemo(() => {
+        const step = Math.max(1, Math.floor(timePoints.length / 6));
+        return [{
+            data: timePoints,
+            scaleType: "point",
+            tickInterval: (_, index) => index === 0 || index === timePoints.length - 1 || index % step === 0,
+            tickLabelStyle: {
+                fontSize: 10,
+                fontFamily: 'Roboto Mono, monospace',
+                fill: '#71717a',
+            },
+        }];
+    }, [timePoints]);
+
+    // Memoize series for charts (numeric Cr values)
+    const turnoverSeries = useMemo(() => chartSeriesData.map(pt => Number(((pt.turnover || 0) / 10000000).toFixed(2))), [chartSeriesData]);
+    const upTurnoverSeries = useMemo(() => chartSeriesData.map(pt => Number(((pt.upTurnover || 0) / 10000000).toFixed(2))), [chartSeriesData]);
+    const downTurnoverSeries = useMemo(() => chartSeriesData.map(pt => Number(((pt.downTurnover || 0) / 10000000).toFixed(2))), [chartSeriesData]);
 
     const latestPoint = seriesData.length > 0 ? seriesData[seriesData.length - 1] : null;
     const latestHighs = latestPoint ? latestPoint.newHighs : 0;
@@ -66,8 +83,6 @@ export default function MarketHighLowWormChart() {
     const latestGapUpRatio = latestPoint ? (latestPoint.gapUpRatio || 0) : 0;
     const latestGapDown = latestPoint ? (latestPoint.gapDownCount || 0) : 0;
     const latestGapDownRatio = latestPoint ? (latestPoint.gapDownRatio || 0) : 0;
-    const totalGaps = latestGapUp + latestGapDown;
-    const gapUpShare = totalGaps > 0 ? (latestGapUp / totalGaps) * 100 : 50;
 
     const latestTotal = latestPoint ? latestPoint.turnover : 0;
     const latestUp = latestPoint ? latestPoint.upTurnover : 0;
@@ -136,21 +151,76 @@ export default function MarketHighLowWormChart() {
 
     // Determine current values based on mode
     let currentTurnoverValue = latestTotal;
-    let currentSeries = turnoverSeries;
-    let currentColor = "#212121";
-    let currentLabel = "Turnover (Cr)";
-
     if (turnoverMode === 'UP') {
         currentTurnoverValue = latestUp;
-        currentSeries = upTurnoverSeries;
-        currentColor = "#4caf50"; // Green
-        currentLabel = "Buying Turnover (Cr)";
     } else if (turnoverMode === 'DOWN') {
         currentTurnoverValue = latestDown;
-        currentSeries = downTurnoverSeries;
-        currentColor = "#ef5350"; // Red
-        currentLabel = "Selling Turnover (Cr)";
     }
+
+    const turnoverChartSeries = useMemo(() => {
+        if (turnoverMode === 'UP') {
+            return [{
+                label: "Buying (Cr)",
+                data: upTurnoverSeries,
+                curve: "monotoneX",
+                color: "#18181b",
+                area: true,
+                showMark: false,
+                width: 2,
+            }];
+        }
+        if (turnoverMode === 'DOWN') {
+            return [{
+                label: "Selling (Cr)",
+                data: downTurnoverSeries,
+                curve: "monotoneX",
+                color: "#71717a",
+                area: true,
+                showMark: false,
+                width: 2,
+            }];
+        }
+        if (turnoverMode === 'TOTAL') {
+            return [{
+                label: "Total (Cr)",
+                data: turnoverSeries,
+                curve: "monotoneX",
+                color: "#18181b",
+                area: true,
+                showMark: false,
+                width: 2,
+            }];
+        }
+        // Default ('BOTH'): Buying (solid black) vs Selling (muted gray) in monochrome
+        return [
+            {
+                label: "Buying (Cr)",
+                data: upTurnoverSeries,
+                curve: "monotoneX",
+                color: "#18181b",
+                area: true,
+                showMark: false,
+                width: 2.5,
+            },
+            {
+                label: "Selling (Cr)",
+                data: downTurnoverSeries,
+                curve: "monotoneX",
+                color: "#a1a1aa",
+                area: true,
+                showMark: false,
+                width: 2,
+            },
+        ];
+    }, [turnoverMode, upTurnoverSeries, downTurnoverSeries, turnoverSeries]);
+
+    const formatTurnoverAxis = (val) => {
+        if (val == null || isNaN(val)) return '';
+        if (val >= 1000) return `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k`;
+        return `${val}`;
+    };
+
+    const buyingShare = (latestUp + latestDown) > 0 ? (latestUp / (latestUp + latestDown)) * 100 : 50;
 
     const renderPill = (mode, label) => {
         const isActive = turnoverMode === mode;
@@ -181,255 +251,212 @@ export default function MarketHighLowWormChart() {
     return (
         <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
             {/* Live vs Previous-Session Status Banner */}
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1.5, mb: 3 }}>
-                <Box
-                    sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        px: 2,
-                        py: 0.6,
-                        borderRadius: 10,
-                        bgcolor: statusBg,
-                        border: '1px solid',
-                        borderColor: statusBorder,
-                    }}
-                >
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
                     <Box
                         sx={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: '50%',
-                            bgcolor: statusDotColor,
-                            boxShadow: isLive ? '0 0 0 3px rgba(22, 163, 74, 0.25)' : 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 1,
+                            px: 2,
+                            py: 0.6,
+                            borderRadius: 10,
+                            bgcolor: statusBg,
+                            border: '1px solid',
+                            borderColor: statusBorder,
                         }}
-                    />
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: statusTextColor, letterSpacing: 0.5, fontFamily: 'Roboto Mono, monospace' }}>
-                        {statusLabel}
-                    </Typography>
+                    >
+                        <Box
+                            sx={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                bgcolor: statusDotColor,
+                                boxShadow: isLive ? '0 0 0 3px rgba(22, 163, 74, 0.25)' : 'none',
+                            }}
+                        />
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: statusTextColor, letterSpacing: 0.5, fontFamily: 'Roboto Mono, monospace' }}>
+                            {statusLabel}
+                        </Typography>
+                    </Box>
+                    <Box
+                        onClick={() => dispatch(fetchWormData({ refresh: true }))}
+                        sx={{
+                            px: 1.75,
+                            py: 0.6,
+                            borderRadius: 10,
+                            cursor: 'pointer',
+                            border: '1px solid #e4e4e7',
+                            bgcolor: '#fff',
+                            color: '#52525b',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            '&:hover': { borderColor: '#18181b', color: '#18181b' },
+                        }}
+                    >
+                        SYNC
+                    </Box>
                 </Box>
-                <Box
-                    onClick={() => dispatch(fetchWormData({ refresh: true }))}
-                    sx={{
-                        px: 1.5,
-                        py: 0.55,
-                        borderRadius: 10,
-                        cursor: 'pointer',
-                        border: '1px solid #e4e4e7',
-                        bgcolor: '#fff',
-                        color: '#52525b',
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        '&:hover': { borderColor: '#18181b', color: '#18181b' },
-                    }}
-                >
-                    SYNC
+
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    {showCharts && (
+                        <Box sx={{ display: 'flex', border: '1px solid #e4e4e7', borderRadius: 10, overflow: 'hidden', bgcolor: '#fff' }}>
+                            {[
+                                { id: 'FULL', label: 'FULL DAY' },
+                                { id: '1H', label: 'LAST 1H' },
+                            ].map((opt) => {
+                                const active = chartRange === opt.id;
+                                return (
+                                    <Box
+                                        key={opt.id}
+                                        onClick={() => setChartRange(opt.id)}
+                                        sx={{
+                                            px: 1.5,
+                                            py: 0.6,
+                                            cursor: 'pointer',
+                                            bgcolor: active ? '#18181b' : 'transparent',
+                                            color: active ? '#fff' : '#52525b',
+                                            fontSize: '0.7rem',
+                                            fontWeight: 700,
+                                            transition: 'all 0.15s',
+                                        }}
+                                    >
+                                        {opt.label}
+                                    </Box>
+                                );
+                            })}
+                        </Box>
+                    )}
+                    <Box
+                        onClick={() => setShowCharts(!showCharts)}
+                        sx={{
+                            px: 2,
+                            py: 0.6,
+                            borderRadius: 10,
+                            cursor: 'pointer',
+                            bgcolor: showCharts ? '#18181b' : '#fff',
+                            color: showCharts ? '#fff' : '#52525b',
+                            border: '1px solid',
+                            borderColor: showCharts ? '#18181b' : '#e4e4e7',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                                borderColor: '#18181b',
+                                color: showCharts ? '#fff' : '#18181b'
+                            }
+                        }}
+                    >
+                        {showCharts ? 'HIDE CHARTS' : 'SHOW CHARTS'}
+                    </Box>
                 </Box>
             </Box>
 
-            <Grid container spacing={4} justifyContent="center" alignItems="center">
-                <Grid item xs={12} lg={6}>
-                    {/* Minimal Header Section */}
-                    <Box sx={{ mb: 4, textAlign: 'center', minHeight: 180, display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
-                        <Typography variant="overline" sx={{ letterSpacing: 2, color: '#9e9e9e', fontWeight: 600, display: 'block', mb: 2 }}>
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
+                    gap: 2.5,
+                    alignItems: 'stretch',
+                }}
+            >
+                {/* Left Card: Universe Market Breadth */}
+                <Paper
+                    elevation={0}
+                    sx={{
+                        p: 2.5,
+                        borderRadius: 2.5,
+                        border: '1px solid #e4e4e7',
+                        bgcolor: '#fff',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                    }}
+                >
+                    <Box sx={{ textAlign: 'center', minHeight: 165, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <Typography variant="overline" sx={{ letterSpacing: 2, color: '#71717a', fontWeight: 700, display: 'block' }}>
                             UNIVERSE • MARKET BREADTH
                         </Typography>
 
                         {/* Comparison Block */}
-                        <Box sx={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            gap: 4
-                        }}>
-                            <Box sx={{ textAlign: 'right', }}>
-                                <Typography variant="h3" sx={{ fontWeight: 800, lineHeight: 1, color: '#000' }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 4, my: 1 }}>
+                            <Box sx={{ textAlign: 'right' }}>
+                                <Typography variant="h3" sx={{ fontWeight: 800, lineHeight: 1, color: '#18181b' }}>
                                     {latestHighs}
                                 </Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#000' }}>NEW HIGHS</Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#18181b', letterSpacing: 0.5 }}>
+                                    NEW HIGHS ({highRatio.toFixed(0)}%)
+                                </Typography>
                             </Box>
 
-                            <Typography variant="h6" sx={{ color: '#bdbdbd', fontWeight: 300, alignSelf: 'center' }}>
+                            <Typography variant="body2" sx={{ color: '#a1a1aa', fontWeight: 600 }}>
                                 VS
                             </Typography>
 
                             <Box sx={{ textAlign: 'left' }}>
-                                <Typography variant="h3" sx={{ fontWeight: 800, lineHeight: 1, color: '#000' }}>
+                                <Typography variant="h3" sx={{ fontWeight: 800, lineHeight: 1, color: '#71717a' }}>
                                     {latestLows}
                                 </Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#000' }}>NEW LOWS</Typography>
-                            </Box>
-                        </Box>
-
-                        {/* Ratio Bar */}
-                        <Box sx={{ width: '100%', maxWidth: 400, mx: 'auto', mt: 2 }}>
-                            <Box sx={{ height: 6, width: '100%', bgcolor: '#eee', borderRadius: 3, overflow: 'hidden', display: 'flex' }}>
-                                <Box sx={{ width: `${highRatio}%`, bgcolor: '#000', transition: 'width 0.5s ease' }} />
-                            </Box>
-                        </Box>
-
-                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2 }}>
-                            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#16a34a' }} />
-                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', letterSpacing: 0.5 }}>
-                                STRONG START: {latestStrongStart} ({(latestStrongStartRatio * 100).toFixed(1)}%)
-                            </Typography>
-                        </Box>
-
-                        {/* Gap Up vs Gap Down (% of Universe) */}
-                        <Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.75 }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2.5 }}>
-                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', letterSpacing: 0.4 }}>
-                                    GAP UP: {latestGapUp} ({(latestGapUpRatio * 100).toFixed(1)}%)
-                                </Typography>
-                                <Typography variant="caption" sx={{ color: '#bdbdbd', fontWeight: 400 }}>vs</Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#71717a', letterSpacing: 0.4 }}>
-                                    GAP DN: {latestGapDown} ({(latestGapDownRatio * 100).toFixed(1)}%)
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#71717a', letterSpacing: 0.5 }}>
+                                    NEW LOWS ({(100 - highRatio).toFixed(0)}%)
                                 </Typography>
                             </Box>
-                            <Box sx={{ width: '100%', maxWidth: 320, height: 4, bgcolor: '#e4e4e7', borderRadius: 2, overflow: 'hidden', display: 'flex' }}>
-                                <Box sx={{ width: `${gapUpShare}%`, bgcolor: '#18181b', transition: 'width 0.5s ease' }} />
+                        </Box>
+
+                        {/* Monochrome Split Ratio Bar */}
+                        <Box sx={{ width: '100%', maxWidth: 420, mx: 'auto', mb: 1.5 }}>
+                            <Box sx={{ height: 7, width: '100%', bgcolor: '#e4e4e7', borderRadius: 4, overflow: 'hidden', display: 'flex' }}>
+                                <Box sx={{ width: `${highRatio}%`, bgcolor: '#18181b', transition: 'width 0.5s ease' }} />
                             </Box>
+                        </Box>
+
+                        {/* Compact Breadth Chips */}
+                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                            <Chip
+                                size="small"
+                                label={`Strong Start: ${latestStrongStart} (${(latestStrongStartRatio * 100).toFixed(1)}%)`}
+                                sx={{ bgcolor: '#18181b', color: '#fff', fontWeight: 700, fontSize: '0.72rem' }}
+                            />
+                            <Chip
+                                size="small"
+                                label={`Gap Up: ${latestGapUp} (${(latestGapUpRatio * 100).toFixed(1)}%)`}
+                                sx={{ bgcolor: '#f4f4f5', color: '#18181b', fontWeight: 700, fontSize: '0.72rem', border: '1px solid #e4e4e7' }}
+                            />
+                            <Chip
+                                size="small"
+                                label={`Gap Dn: ${latestGapDown} (${(latestGapDownRatio * 100).toFixed(1)}%)`}
+                                sx={{ bgcolor: '#f4f4f5', color: '#71717a', fontWeight: 700, fontSize: '0.72rem', border: '1px solid #e4e4e7' }}
+                            />
                         </Box>
                     </Box>
 
-                </Grid>
-
-                <Grid item xs={12} lg={6}>
-                    {/* Turnover Chart Section */}
-                    <Box sx={{ textAlign: 'center', minHeight: 180, display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
-                        <Typography variant="overline" sx={{ letterSpacing: 2, color: '#9e9e9e', fontWeight: 600, display: 'block', mb: 2 }}>
-                            MARKET TURNOVER
-                        </Typography>
-
-                        {/* Comparison Block */}
-                        <Box sx={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            alignItems: 'baseline',
-                            gap: 4
-                        }}>
-                            <Box sx={{ textAlign: 'right' }}>
-                                <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1 }}>
-                                    {formatTurnover(latestUp)}
-                                </Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#000' }}>BUYING</Typography>
-                            </Box>
-
-                            <Typography variant="h6" sx={{ color: '#e0e0e0', fontWeight: 300, alignSelf: 'center' }}>
-                                VS
-                            </Typography>
-
-                            <Box sx={{ textAlign: 'left' }}>
-                                <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1 }}>
-                                    {formatTurnover(latestDown)}
-                                </Typography>
-                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#9e9e9e' }}>SELLING</Typography>
-                            </Box>
-                        </Box>
-
-                        {/* Ratio Bar */}
-                        <Box sx={{ width: '100%', maxWidth: 400, mx: 'auto', mt: 2, mb: 2 }}>
-                            <Box sx={{ height: 6, width: '100%', bgcolor: '#e0e0e0', borderRadius: 3, overflow: 'hidden', display: 'flex' }}>
-                                <Box sx={{ width: `${(latestUp + latestDown) > 0 ? (latestUp / (latestUp + latestDown)) * 100 : 50}%`, bgcolor: '#000000', transition: 'width 0.5s ease' }} />
-                            </Box>
-                        </Box>
-
-                        {/* Toggle Pills */}
-                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2, mb: 1 }}>
-                            <Box sx={{ display: 'flex', gap: 1 }}>
-                                {renderPill('TOTAL', 'Total')}
-                                {renderPill('UP', 'Up')}
-                                {renderPill('DOWN', 'Down')}
-                            </Box>
-                            <Typography variant="h6" sx={{ fontWeight: 800, color: '#000', transition: 'color 0.3s' }}>
-                                {formatTurnover(currentTurnoverValue)}
-                            </Typography>
-                        </Box>
-                    </Box>
-                </Grid>
-            </Grid>
-
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
-                <Box
-                    onClick={() => setShowCharts(!showCharts)}
-                    sx={{
-                        px: 2,
-                        py: 0.5,
-                        borderRadius: 1,
-                        cursor: 'pointer',
-                        color: showCharts ? '#000' : '#9e9e9e',
-                        border: '1px solid',
-                        borderColor: showCharts ? '#000' : '#e0e0e0',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        transition: 'all 0.2s',
-                        '&:hover': {
-                            borderColor: '#000',
-                            color: '#000'
-                        }
-                    }}
-                >
-                    {showCharts ? 'HIDE CHARTS' : 'SHOW CHARTS'}
-                </Box>
-            </Box>
-
-            {showCharts && (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, mt: 2 }}>
-                    {/* High/Low Chart Section */}
-                    <Paper elevation={0} sx={{
-                        p: 2,
-                        borderRadius: 0,
-                        border: '1px solid #eee',
-                        height: 350,
-                        width: '100%',
-                        overflow: 'hidden'
-                    }}>
-                        <Box sx={{ width: '100%', height: '100%' }}>
+                    {showCharts && (
+                        <Box sx={{ mt: 2, pt: 1.5, borderTop: '1px solid #f4f4f5', height: 270, width: '100%' }}>
                             {seriesData.length > 0 ? (
                                 <CommonLineChart
-                                    height={300}
-                                    margin={{ left: 50, right: 20, top: 20, bottom: 30 }}
+                                    height={260}
+                                    margin={{ left: 42, right: 16, top: 28, bottom: 26 }}
                                     series={[
                                         {
                                             label: "New Highs",
                                             data: newHighSeries,
                                             curve: "monotoneX",
-                                            color: "#000000", // Solid Black
+                                            color: "#18181b",
                                             area: true,
                                             showMark: false,
-                                            width: 2,
+                                            width: 2.5,
                                         },
                                         {
                                             label: "New Lows",
                                             data: newLowSeries,
                                             curve: "monotoneX",
-                                            color: "#e0e0e0", // Light Gray for contrast
+                                            color: "#a1a1aa",
                                             area: true,
                                             showMark: false,
                                             width: 2,
                                         },
-                                        {
-                                            label: "Strong Start",
-                                            data: strongStartSeries,
-                                            curve: "monotoneX",
-                                            color: "#16a34a",
-                                            showMark: false,
-                                            width: 2,
-                                        },
                                     ]}
-                                    xAxis={[
-                                        {
-                                            data: timePoints,
-                                            label: "Time",
-                                            scaleType: "point",
-                                            tickLabelStyle: {
-                                                angle: -45,
-                                                textAnchor: 'end',
-                                                fontSize: 10,
-                                                fontFamily: 'Roboto Mono'
-                                            }
-                                        }
-                                    ]}
+                                    xAxis={xAxisConfig}
                                 />
                             ) : (
                                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
@@ -437,106 +464,89 @@ export default function MarketHighLowWormChart() {
                                 </Box>
                             )}
                         </Box>
-                    </Paper>
+                    )}
+                </Paper>
 
-                    <Paper elevation={0} sx={{
-                        p: 2,
-                        borderRadius: 0,
-                        border: '1px solid #eee',
-                        height: 320,
-                        width: '100%',
-                        overflow: 'hidden'
-                    }}>
-                        <Box sx={{ width: '100%', height: '100%' }}>
-                            {seriesData.length > 0 ? (
-                                <CommonLineChart
-                                    height={270}
-                                    margin={{ left: 50, right: 20, top: 20, bottom: 30 }}
-                                    series={[
-                                        {
-                                            label: "SS %",
-                                            data: strongStartPctSeries,
-                                            curve: "monotoneX",
-                                            color: "#16a34a",
-                                            showMark: false,
-                                            width: 2,
-                                        },
-                                        {
-                                            label: "Gap Up %",
-                                            data: gapUpPctSeries,
-                                            curve: "monotoneX",
-                                            color: "#000000",
-                                            showMark: false,
-                                            width: 2,
-                                        },
-                                        {
-                                            label: "Gap Dn %",
-                                            data: gapDownPctSeries,
-                                            curve: "monotoneX",
-                                            color: "#9e9e9e",
-                                            showMark: false,
-                                            width: 2,
-                                        },
-                                    ]}
-                                    xAxis={[
-                                        {
-                                            data: timePoints,
-                                            label: "Time",
-                                            scaleType: "point",
-                                            tickLabelStyle: {
-                                                angle: -45,
-                                                textAnchor: 'end',
-                                                fontSize: 10,
-                                                fontFamily: 'Roboto Mono'
-                                            }
-                                        }
-                                    ]}
-                                />
-                            ) : (
-                                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-                                    <Typography variant="overline" color="text.secondary">Loading Live Data...</Typography>
-                                </Box>
-                            )}
+                {/* Right Card: Market Turnover */}
+                <Paper
+                    elevation={0}
+                    sx={{
+                        p: 2.5,
+                        borderRadius: 2.5,
+                        border: '1px solid #e4e4e7',
+                        bgcolor: '#fff',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                    }}
+                >
+                    <Box sx={{ textAlign: 'center', minHeight: 165, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <Typography variant="overline" sx={{ letterSpacing: 2, color: '#71717a', fontWeight: 700, display: 'block' }}>
+                            MARKET TURNOVER
+                        </Typography>
+
+                        {/* Comparison Block */}
+                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 3, my: 1, flexWrap: 'wrap' }}>
+                            <Box sx={{ textAlign: 'right' }}>
+                                <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1, color: '#18181b' }}>
+                                    {formatTurnover(latestUp)}
+                                </Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#18181b', letterSpacing: 0.5 }}>
+                                    BUYING ({buyingShare.toFixed(1)}%)
+                                </Typography>
+                            </Box>
+
+                            <Typography variant="body2" sx={{ color: '#a1a1aa', fontWeight: 600, alignSelf: 'center' }}>
+                                VS
+                            </Typography>
+
+                            <Box sx={{ textAlign: 'left' }}>
+                                <Typography variant="h4" sx={{ fontWeight: 800, lineHeight: 1, color: '#71717a' }}>
+                                    {formatTurnover(latestDown)}
+                                </Typography>
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#71717a', letterSpacing: 0.5 }}>
+                                    SELLING ({(100 - buyingShare).toFixed(1)}%)
+                                </Typography>
+                            </Box>
                         </Box>
-                    </Paper>
 
-                    <Paper elevation={0} sx={{
-                        p: 2,
-                        borderRadius: 0,
-                        border: '1px solid #eee',
-                        height: 350,
-                        width: '100%',
-                        overflow: 'hidden'
-                    }}>
-                        <Box sx={{ width: '100%', height: '100%' }}>
+                        {/* Monochrome Split Ratio Bar */}
+                        <Box sx={{ width: '100%', maxWidth: 420, mx: 'auto', mb: 1.5 }}>
+                            <Box sx={{ height: 7, width: '100%', bgcolor: '#e4e4e7', borderRadius: 4, overflow: 'hidden', display: 'flex' }}>
+                                <Box sx={{ width: `${buyingShare}%`, bgcolor: '#18181b', transition: 'width 0.5s ease' }} />
+                            </Box>
+                        </Box>
+
+                        {/* Toggle Pills + Active Total */}
+                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                            <Box sx={{ display: 'flex', gap: 0.75 }}>
+                                {renderPill('BOTH', 'Up vs Down')}
+                                {renderPill('UP', 'Up')}
+                                {renderPill('DOWN', 'Down')}
+                                {renderPill('TOTAL', 'Total')}
+                            </Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#18181b' }}>
+                                {formatTurnover(currentTurnoverValue)}
+                            </Typography>
+                        </Box>
+                    </Box>
+
+                    {showCharts && (
+                        <Box sx={{ mt: 2, pt: 1.5, borderTop: '1px solid #f4f4f5', height: 270, width: '100%' }}>
                             {seriesData.length > 0 ? (
                                 <CommonLineChart
-                                    height={300}
-                                    margin={{ left: 60, right: 20, top: 20, bottom: 30 }}
-                                    series={[
-                                        {
-                                            label: currentLabel,
-                                            data: currentSeries,
-                                            curve: "monotoneX",
-                                            color: currentColor,
-                                            area: true,
-                                            showMark: false,
-                                            width: 2,
+                                    height={260}
+                                    margin={{ left: 48, right: 16, top: 28, bottom: 26 }}
+                                    series={turnoverChartSeries}
+                                    xAxis={xAxisConfig}
+                                    yAxis={[{
+                                        valueFormatter: formatTurnoverAxis,
+                                        tickLabelStyle: {
+                                            fontSize: 10,
+                                            fontFamily: 'Roboto Mono, monospace',
+                                            fill: '#71717a',
                                         },
-                                    ]}
-                                    xAxis={[
-                                        {
-                                            data: timePoints,
-                                            label: "Time",
-                                            scaleType: "point",
-                                            tickLabelStyle: {
-                                                angle: -45,
-                                                textAnchor: 'end',
-                                                fontSize: 10,
-                                                fontFamily: 'Roboto Mono'
-                                            }
-                                        }
-                                    ]}
+                                    }]}
                                 />
                             ) : (
                                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
@@ -544,9 +554,9 @@ export default function MarketHighLowWormChart() {
                                 </Box>
                             )}
                         </Box>
-                    </Paper>
-                </Box>
-            )}
+                    )}
+                </Paper>
+            </Box>
 
             <Box sx={{ mt: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, mb: 2 }}>
