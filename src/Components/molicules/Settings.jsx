@@ -1,13 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import { Tabs, Tab, Box, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
 import PortfolioForm from './PortfolioForm';
 import AllocationIntentForm from './AllocationForm';
 import SandboxTokenCard from './SandboxTokenCard';
+import AnalyticsTokensCard from './AnalyticsTokensCard';
 import { setTradingMode } from '../../Store/settings';
 
 const Settings = () => {
-    const [value, setValue] = useState(0);
+    const [searchParams] = useSearchParams();
+    const initialTab = searchParams.get('tab') === 'analytics' ? 3 : searchParams.get('tab') === 'sandbox' ? 2 : 0;
+    const [value, setValue] = useState(initialTab);
+
+    useEffect(() => {
+        const tabParam = searchParams.get('tab');
+        if (tabParam === 'analytics') setValue(3);
+        else if (tabParam === 'sandbox') setValue(2);
+    }, [searchParams]);
 
     const dispatch = useDispatch();
     const tradingMode = useSelector((state) => state.settings?.tradingMode || 'PAPER');
@@ -56,6 +66,7 @@ const Settings = () => {
                     <Tab label="Configs" />
                     <Tab label="Calculator" />
                     <Tab label="Sandbox Token" />
+                    <Tab label="Analytics Tokens" />
                 </Tabs>
             </Box>
             <div role="tabpanel" hidden={value !== 0}>
@@ -66,6 +77,9 @@ const Settings = () => {
             </div>
             <div role="tabpanel" hidden={value !== 2}>
                 {value === 2 && <SandboxTokenCard />}
+            </div>
+            <div role="tabpanel" hidden={value !== 3}>
+                {value === 3 && <AnalyticsTokensCard />}
             </div>
         </Box>
     );

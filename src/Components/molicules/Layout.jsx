@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Box, Typography, Button, IconButton, Tooltip, Drawer } from '@mui/material';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { Box, Typography, Button, IconButton, Tooltip, Drawer, Chip } from '@mui/material';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { BACKEND_URL } from '../../utils/config';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import CloseIcon from '@mui/icons-material/Close';
 import NotificationIcon from './NotificationIcon';
@@ -12,9 +15,39 @@ import './Layout.css';
 
 const Layout = ({ children, routes }) => {
     const location = useLocation();
+    const navigate = useNavigate();
     const [isWormPoppedOut, setIsWormPoppedOut] = useState(false);
     const [isMmOpen, setIsMmOpen] = useState(false);
     const [isWormOpen, setIsWormOpen] = useState(false);
+    const [tokenSummary, setTokenSummary] = useState(null);
+
+    useEffect(() => {
+        const fetchTokenHealth = async () => {
+            const jwt = localStorage.getItem('token');
+            if (!jwt) return;
+            try {
+                const res = await axios.get(`${BACKEND_URL}/upstoxs/analytics-tokens`, {
+                    headers: { Authorization: `Bearer ${jwt}` },
+                });
+                if (res.data?.success) {
+                    setTokenSummary(res.data.data?.summary || null);
+                }
+            } catch {
+                // ignore when logged out
+            }
+        };
+
+        fetchTokenHealth();
+        const interval = setInterval(fetchTokenHealth, 30 * 60 * 1000);
+        const onUpdated = (e) => {
+            if (e.detail?.summary) setTokenSummary(e.detail.summary);
+        };
+        window.addEventListener('ANALYTICS_TOKENS_UPDATED', onUpdated);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener('ANALYTICS_TOKENS_UPDATED', onUpdated);
+        };
+    }, []);
 
     return (
         <div className="layout-container">
@@ -86,7 +119,23 @@ const Layout = ({ children, routes }) => {
                 </nav>
 
                 {/* Right Side Actions */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    {(tokenSummary?.hasExpired || tokenSummary?.hasExpiringSoon) && (
+                        <Tooltip title="Click to update Upstox Analytics Tokens in Settings">
+                            <Chip
+                                icon={<WarningAmberIcon sx={{ fontSize: 15 }} />}
+                                label={
+                                    tokenSummary.hasExpired
+                                        ? 'Analytics Token Expired — Replace'
+                                        : `Analytics Token expires in ${tokenSummary.earliestDaysLeft}d`
+                                }
+                                size="small"
+                                color={tokenSummary.hasExpired ? 'error' : 'warning'}
+                                onClick={() => navigate('/settings?tab=analytics')}
+                                sx={{ fontWeight: 700, fontSize: '0.72rem', cursor: 'pointer' }}
+                            />
+                        </Tooltip>
+                    )}
                     <Button
                         onClick={() => {
                             localStorage.removeItem('token');
