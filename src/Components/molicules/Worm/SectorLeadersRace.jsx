@@ -202,13 +202,16 @@ export default function SectorLeadersRace() {
                 const token = localStorage.getItem('token');
                 const url = `${baseUrl}/api/sector-leaders?groupBy=${groupBy}&benchmark=${benchmark}&timeframe=${timeframe}`;
                 if (forceRefresh) {
-                    await fetch(`${baseUrl}/api/sector-leaders/sync`, {
+                    const syncRes = await fetch(`${baseUrl}/api/sector-leaders/sync`, {
                         method: 'POST',
                         headers: {
                             Authorization: `Bearer ${token}`,
                             Accept: 'application/json',
                         },
                     });
+                    if (!syncRes.ok) {
+                        throw new Error(`Sync failed (${syncRes.status})`);
+                    }
                 }
                 const res = await fetch(url, {
                     headers: {
