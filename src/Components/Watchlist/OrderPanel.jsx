@@ -117,6 +117,7 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
     });
 
     const [lastCandle, setLastCandle] = useState(null);
+    const [prevDayCandle, setPrevDayCandle] = useState(null);
 
     // Fetch the latest daily OHLC when the panel opens (prefer intraday for today's live daily candle)
     useEffect(() => {
@@ -136,10 +137,37 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                 });
             }
 
-            const toDate = new Date().toISOString().split('T')[0];
-            const fromDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+            const toDate = todayIst;
+            const fromDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-            // 1. Fetch today's intraday daily candle first
+            // Fetch recent historical daily candles for previous day's Open/Low & fallback
+            fetchHistoricalData(script.instrumentKey, 'days', '1', fromDate, toDate)
+                .then(histRes => {
+                    const candles = histRes?.data?.data?.candles || [];
+                    if (candles.length > 0) {
+                        const sortedDesc = [...candles].sort((a, b) => new Date(b[0]) - new Date(a[0]));
+                        const prev = sortedDesc.find(c => String(c[0]).split('T')[0] < todayIst) || sortedDesc[0];
+                        if (prev) {
+                            setPrevDayCandle({
+                                open: Number(prev[1]) || 0,
+                                high: Number(prev[2]) || 0,
+                                low: Number(prev[3]) || 0,
+                                close: Number(prev[4]) || 0,
+                            });
+                        }
+                        const latest = sortedDesc[0];
+                        setLastCandle(prev => (prev?.open ? prev : {
+                            open: latest[1],
+                            high: latest[2],
+                            low: latest[3],
+                            close: latest[4]
+                        }));
+                    }
+                })
+                .catch(e => console.error("Historical OHLC failed", e));
+
+            // Fetch today's intraday daily candle
             fetchIntradayData(script.instrumentKey, 'days', '1')
                 .then(res => {
                     if (res?.data?.data?.candles?.length > 0) {
@@ -150,39 +178,14 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                             low: c[3],
                             close: c[4]
                         });
-                        return;
                     }
-                    // Fallback to historical if no intraday candle returned
-                    return fetchHistoricalData(script.instrumentKey, 'days', '1', fromDate, toDate).then(histRes => {
-                        if (histRes?.data?.data?.candles?.length > 0) {
-                            const c = histRes.data.data.candles[0];
-                            setLastCandle(prev => (prev?.open ? prev : {
-                                open: c[1],
-                                high: c[2],
-                                low: c[3],
-                                close: c[4]
-                            }));
-                        }
-                    });
                 })
                 .catch(err => {
-                    console.error("Failed to fetch intraday OHLC, trying historical", err);
-                    fetchHistoricalData(script.instrumentKey, 'days', '1', fromDate, toDate)
-                        .then(histRes => {
-                            if (histRes?.data?.data?.candles?.length > 0) {
-                                const c = histRes.data.data.candles[0];
-                                setLastCandle(prev => (prev?.open ? prev : {
-                                    open: c[1],
-                                    high: c[2],
-                                    low: c[3],
-                                    close: c[4]
-                                }));
-                            }
-                        })
-                        .catch(e => console.error("Historical OHLC also failed", e));
+                    console.error("Failed to fetch intraday OHLC", err);
                 });
         } else {
             setLastCandle(null);
+            setPrevDayCandle(null);
         }
     }, [open, script?.instrumentKey, script?.currentDayOpen, script?.open]);
 
@@ -956,6 +959,26 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
                                             sx={{ py: 0.1, px: 0.75, fontSize: '0.68rem', textTransform: 'none', minHeight: 20, height: 22, borderColor: '#d0d5dd', color: '#1976d2' }}
                                         >
                                             LOD (₹{lowPrice.toFixed(2)})
+                                        </Button>
+                                    )}
+                                    {prevDayCandle?.low > 0 && ((side === 'BUY' && prevDayCandle.low < Number(price)) || (side === 'SELL' && prevDayCandle.low > Number(price))) && (
+                                        <Button
+                                            size="small"
+                                            variant="outlined"
+                                            onClick={() => handleSlChange(prevDayCandle.low.toFixed(2))}
+                                            sx={{ py: 0.1, px: 0.75, fontSize: '0.68rem', textTransform: 'none', minHeight: 20, height: 22, borderColor: '#d0d5dd', color: '#1976d2' }}
+                                        >
+                                            Prev Low (₹{prevDayCandle.low.toFixed(2)})
+                                        </Button>
+                                    )}
+                                    {prevDayCandle?.open > 0 && ((side === 'BUY' && prevDayCandle.open < Number(price)) || (side === 'SELL' && prevDayCandle.open > Number(price))) && (
+                                        <Button
+                                            size="small"
+                                            variant="outlined"
+                                            onClick={() => handleSlChange(prevDayCandle.open.toFixed(2))}
+                                            sx={{ py: 0.1, px: 0.75, fontSize: '0.68rem', textTransform: 'none', minHeight: 20, height: 22, borderColor: '#d0d5dd', color: '#1976d2' }}
+                                        >
+                                            Prev Open (₹{prevDayCandle.open.toFixed(2)})
                                         </Button>
                                     )}
                                 </Box>
