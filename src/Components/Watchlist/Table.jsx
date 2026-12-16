@@ -564,6 +564,11 @@ const WatchList = ({
         field: "avgValueVolume21d",
         headerName: "Avg Value Vol (21 D)",
         width: 150,
+        type: 'number',
+        valueGetter: (_v, row) => {
+          const n = parseFloat(row?.avgValueVolume21d);
+          return Number.isFinite(n) ? n : 0;
+        },
         renderCell: (params) => {
           return <span>{formatToIndianUnits(params.value)}</span>;
         }
@@ -800,7 +805,7 @@ const WatchList = ({
       .map(col => {
         let field = '';
         let headerName = '';
-        let width, renderCell, filterable, type;
+        let width, renderCell, filterable, type, valueGetter, valueFormatter, sortComparator;
 
         if (col.name) {
           field = columnMapping[col.name] || '';
@@ -809,8 +814,11 @@ const WatchList = ({
           renderCell = col.renderCell ?? (col.value && col.name === "Script" ? (params) => col.value(params.row) : undefined);
           filterable = col.filterable;
           type = col.type;
+          valueGetter = col.valueGetter;
+          valueFormatter = col.valueFormatter;
+          sortComparator = col.sortComparator;
         } else if (col.field && (col.headerName !== undefined)) { // Use !== undefined just in case headerName is empty string
-          ({ field, headerName, width, renderCell, filterable, type } = col);
+          ({ field, headerName, width, renderCell, filterable, type, valueGetter, valueFormatter, sortComparator } = col);
         }
 
         if (field === 'scriptName') {
@@ -891,6 +899,9 @@ const WatchList = ({
           ...(renderCell && { renderCell }),
           ...(filterable !== undefined && { filterable }),
           ...(type && { type }),
+          ...(valueGetter && { valueGetter }),
+          ...(valueFormatter && { valueFormatter }),
+          ...(sortComparator && { sortComparator }),
         };
       })
       .filter(Boolean);
