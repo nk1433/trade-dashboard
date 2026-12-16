@@ -741,7 +741,9 @@ const orders = createSlice({
                                 ? (isUpDay ? ((q.ltp - low) / (high - low)) * 100 : ((high - q.ltp) / (high - low)) * 100)
                                 : 0;
                         const avgVol21d = Number(stat.avgVolume21d) || 0;
+                        const avgVol1w = Number(stat.avgVolume1w) || 0;
                         const relativeVolumePercentage = avgVol21d > 0 ? (vol / avgVol21d) * 100 : 0;
+                        const weeklyVolumePercentage = avgVol1w > 0 ? (vol / avgVol1w) * 100 : 0;
                         const strongStart = open > 0 && low >= open * 0.99;
                         const strictStrongStart = open > 0 && low >= open;
 
@@ -765,6 +767,7 @@ const orders = createSlice({
                             gapPercentage: gapPercentage.toFixed(2),
                             barClosingStrength: Math.round(barClosingStrength),
                             relativeVolumePercentage: relativeVolumePercentage.toFixed(2),
+                            weeklyVolumePercentage: weeklyVolumePercentage.toFixed(2),
                             isUpDay,
                             strongStart,
                             strictStrongStart,

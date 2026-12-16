@@ -224,7 +224,7 @@ export const computeMetrics = async (context) => {
 
   const threshold = currentDayOpen * 0.99;
   const instrumentStats = stats[instrumentKey] || {};
-  const { lastPrice, avgVolume21d, avgValueVolume21d, closePrev1 } = instrumentStats;
+  const { lastPrice, avgVolume21d, avgVolume1w, avgValueVolume21d, closePrev1 } = instrumentStats;
 
   const avgVolume = avgVolume21d;
   const parsedLastPrice = Number(lastPrice) || 0;
@@ -269,6 +269,7 @@ export const computeMetrics = async (context) => {
     avgVolume,
     instrumentKey,
     relativeVolumePercentage: ((currentVolume / parseFloat(avgVolume)) * 100).toFixed(2),
+    weeklyVolumePercentage: Number(avgVolume1w) > 0 ? ((currentVolume / parseFloat(avgVolume1w)) * 100).toFixed(2) : '0.00',
     gapPercentage: gapPercentage.toFixed(2),
     strongStart: currentDayOpen > 0 && lowPrice >= threshold,
     strictStrongStart: currentDayOpen > 0 && lowPrice >= currentDayOpen,

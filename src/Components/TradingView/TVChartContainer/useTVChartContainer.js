@@ -45,6 +45,7 @@ const AVAILABLE_COLUMNS = [
     { id: 'priceChange', label: 'Price Change', minWidth: 70 },
     { id: 'barClosingStrength', label: 'Bar Closing Strength %', minWidth: 60 },
     { id: 'relativeVolumePercentage', label: 'Relative Vol % (21D)', minWidth: 60 },
+    { id: 'weeklyVolumePercentage', label: 'Vol Covered % (1W)', minWidth: 70 },
     { id: 'gapPercentage', label: 'Gap %', minWidth: 60 },
     { id: 'currentMinuteVolume', label: 'Volume ROC %', minWidth: 70 },
     { id: 'sl', label: 'Stop Loss (SL)', minWidth: 60 },
@@ -90,7 +91,7 @@ export const useTVChartContainer = () => {
     const breadthData = useSelector(state => state.marketBreadth.data);
 
     // Column Customization State
-    const [visibleColumns, setVisibleColumns] = useState(['flag', 'scriptName', 'barClosingStrength', 'changePercentage', 'currentMinuteVolume', 'gapPercentage', 'tradedValue', 'scanTime']); // Add 'flag' by default
+    const [visibleColumns, setVisibleColumns] = useState(['flag', 'scriptName', 'barClosingStrength', 'changePercentage', 'currentMinuteVolume', 'weeklyVolumePercentage', 'relativeVolumePercentage', 'gapPercentage', 'tradedValue', 'scanTime']); // Add 'flag' by default
     const [settingsAnchorEl, setSettingsAnchorEl] = useState(null);
     const [anchorEl, setAnchorEl] = useState(null);
     const [newsItems, setNewsItems] = useState([]);

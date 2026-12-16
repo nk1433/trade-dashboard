@@ -28,6 +28,7 @@ const columnMapping = {
   Shares: 'maxShareToBuy',
   'Max Alloc': 'maxAllocationPercentage',
   'R-vol % / 21 D': 'relativeVolumePercentage',
+  'Vol % (1W)': 'weeklyVolumePercentage',
   'Gap %': 'gapPercentage',
   'Strong Start': 'strongStart',
   'Strict Strong Start': 'strictStrongStart',
@@ -485,7 +486,36 @@ const WatchList = ({
           return <span style={{ color }}>{displayValue}</span>;
         }
       },
-      { field: "relativeVolumePercentage", headerName: "R-vol % / 21 D" },
+      {
+        field: "relativeVolumePercentage",
+        headerName: "R-vol % / 21 D",
+        width: 95,
+        type: 'number',
+        valueGetter: (_v, row) => {
+          const n = parseFloat(row?.relativeVolumePercentage);
+          return Number.isFinite(n) ? n : 0;
+        },
+        renderCell: (params) => {
+          const val = Number(params.value) || 0;
+          const color = val >= 100 ? '#16a34a' : val >= 50 ? '#18181b' : '#71717a';
+          return <span style={{ color, fontWeight: val >= 50 ? 600 : 400 }}>{val.toFixed(1)}%</span>;
+        }
+      },
+      {
+        field: "weeklyVolumePercentage",
+        headerName: "Vol % (1W)",
+        width: 95,
+        type: 'number',
+        valueGetter: (_v, row) => {
+          const n = parseFloat(row?.weeklyVolumePercentage);
+          return Number.isFinite(n) ? n : 0;
+        },
+        renderCell: (params) => {
+          const val = Number(params.value) || 0;
+          const color = val >= 100 ? '#16a34a' : val >= 50 ? '#18181b' : '#71717a';
+          return <span style={{ color, fontWeight: val >= 50 ? 600 : 400 }}>{val.toFixed(1)}%</span>;
+        }
+      },
       {
         field: "gapPercentage",
         headerName: "Gap %",
