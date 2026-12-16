@@ -77,10 +77,10 @@ const OrderPanel = ({ open, onClose, script, currentPrice = 0, tradingMode, toke
         const calculatedTotal = (Number(paperTrade?.capital) || 0) + paperHoldingsValue;
         const configuredPaperSize = Number(portfolioState?.paper?.portfolioSize) || 0;
 
-        if (paperHoldingsValue > 0) {
+        if (calculatedTotal > 0) {
             return calculatedTotal;
         }
-        return configuredPaperSize > 0 ? configuredPaperSize : (calculatedTotal > 0 ? calculatedTotal : 100000);
+        return configuredPaperSize > 0 ? configuredPaperSize : 100000;
     }, [currentTradingMode, portfolioState, paperTrade?.capital, paperHoldingsValue]);
 
     const [side, setSide] = useState(initialSide); // BUY or SELL
